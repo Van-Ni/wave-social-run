@@ -8,7 +8,7 @@ import { WAVE_EASE } from "@/components/public/motion-primitives";
 import { SearchInput } from "@/components/shared/search-input";
 import { EmptyState } from "@/components/shared/status-states";
 import { Button } from "@/components/ui/button";
-import type { MockEvent } from "@/lib/mock-data";
+import type { PublicEventDto } from "@/services/registration.service";
 
 type FilterTab = "all" | "upcoming" | "open" | "past";
 
@@ -19,7 +19,7 @@ const FILTER_TABS: Array<{ id: FilterTab; label: string }> = [
   { id: "past", label: "Đã diễn ra" },
 ];
 
-export function PublicEventsCatalog({ events }: { events: MockEvent[] }) {
+export function PublicEventsCatalog({ events }: { events: PublicEventDto[] }) {
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
   const [query, setQuery] = useState("");
 
@@ -27,13 +27,18 @@ export function PublicEventsCatalog({ events }: { events: MockEvent[] }) {
     const normalized = query.trim().toLowerCase();
     return events.filter((event) => {
       if (activeTab === "upcoming" && event.isPast) return false;
-      if (activeTab === "open" && event.availability !== "OPEN") return false;
+      if (
+        activeTab === "open" &&
+        event.registrationAvailability !== "OPEN"
+      ) {
+        return false;
+      }
       if (activeTab === "past" && !event.isPast) return false;
       if (!normalized) return true;
       return (
         event.title.toLowerCase().includes(normalized) ||
         event.location.toLowerCase().includes(normalized) ||
-        event.edition.toLowerCase().includes(normalized)
+        event.slug.toLowerCase().includes(normalized)
       );
     });
   }, [activeTab, events, query]);
@@ -73,20 +78,30 @@ export function PublicEventsCatalog({ events }: { events: MockEvent[] }) {
       {filtered.length === 0 ? (
         <EmptyState
           icon={<CalendarX2 className="size-5" aria-hidden="true" />}
-          title="Không tìm thấy sự kiện phù hợp"
-          description="Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm để xem các buổi WAVE Social Run khác."
+          title={
+            events.length === 0
+              ? "Chưa có sự kiện nào được công khai"
+              : "Không tìm thấy sự kiện phù hợp"
+          }
+          description={
+            events.length === 0
+              ? "Lịch các kỳ WAVE Social Run sắp tới sẽ sớm được công bố tại đây."
+              : "Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm để xem các buổi WAVE Social Run khác."
+          }
           action={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setActiveTab("all");
-                setQuery("");
-              }}
-            >
-              Đặt lại bộ lọc
-            </Button>
+            events.length > 0 ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setActiveTab("all");
+                  setQuery("");
+                }}
+              >
+                Đặt lại bộ lọc
+              </Button>
+            ) : undefined
           }
         />
       ) : (
@@ -111,4 +126,3 @@ export function PublicEventsCatalog({ events }: { events: MockEvent[] }) {
     </div>
   );
 }
-

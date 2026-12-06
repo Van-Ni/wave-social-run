@@ -8,6 +8,7 @@ import {
   ArrowUpDown,
   Copy,
   Eye,
+  FileSliders,
   Globe,
   GlobeLock,
   Lock,
@@ -445,6 +446,13 @@ export function AdminEventsManager({
                               </Link>
                             </DropdownMenuItem>
                           ) : null}
+
+                          <DropdownMenuItem asChild>
+                            <Link href={`/admin/events/${event.id}/form`}>
+                              <FileSliders className="size-4" />
+                              Thiết kế Form đăng ký
+                            </Link>
+                          </DropdownMenuItem>
 
                           <DropdownMenuItem
                             onSelect={() => {

@@ -5,16 +5,57 @@ import { EventCountdown } from "@/components/public/event-countdown";
 import { useLandingLocale } from "@/components/public/landing-locale-provider";
 import { Reveal } from "@/components/public/motion-primitives";
 import { Button } from "@/components/ui/button";
-import { formatVietnamDateTime } from "@/lib/date";
-import type { MockEvent } from "@/lib/mock-data";
+import { formatVietnamDate, formatVietnamDateTime } from "@/lib/date";
 import { smoothScrollToSection } from "@/lib/smooth-scroll";
+import { WAVE_BRAND } from "@/lib/wave-brand";
+import type { PublicEventDto } from "@/services/registration.service";
 
 export function HomepageCountdownSection({
   featuredEvent,
 }: {
-  featuredEvent: MockEvent;
+  featuredEvent: PublicEventDto | null;
 }) {
-  const { copy } = useLandingLocale();
+  const { locale, copy } = useLandingLocale();
+  const isEn = locale === "en";
+
+  if (!featuredEvent) {
+    return (
+      <section
+        id="countdown"
+        className="border-b border-border bg-[var(--wave-tide)] py-14 text-white sm:py-16 md:py-20"
+      >
+        <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
+          <Reveal>
+            <span className="font-mono-tabular inline-block rounded border border-white/25 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] text-white">
+              WAVE Social Run · Da Nang
+            </span>
+            <h2 className="font-display mt-4 text-3xl font-bold uppercase tracking-tight sm:text-4xl">
+              {isEn
+                ? "Next Social Run Coming Soon"
+                : "Kỳ WAVE Social Run tiếp theo sắp công bố"}
+            </h2>
+            <p className="mx-auto mt-3 max-w-xl text-sm text-white/85 sm:text-base">
+              {isEn
+                ? "Follow @wave.justwave for the official date, route, and opening time of our next monthly 5KM Social Run."
+                : "Theo dõi @wave.justwave để nhận lịch chạy chính thức và thời gian mở cổng đăng ký của kỳ Social Run tiếp theo tại Đà Nẵng."}
+            </p>
+            <div className="mt-7">
+              <Button asChild variant="foam" size="lg">
+                <a
+                  href={WAVE_BRAND.social.instagram.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Instagram @wave.justwave
+                  <ExternalLink className="size-4" />
+                </a>
+              </Button>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -25,16 +66,11 @@ export function HomepageCountdownSection({
         <Reveal>
           <div className="flex flex-wrap items-center justify-center gap-2">
             <span className="font-mono-tabular rounded border border-white/25 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] text-white">
-              Next Social Run · {featuredEvent.edition}
+              Next Social Run · {formatVietnamDate(featuredEvent.eventDate)}
             </span>
-            {featuredEvent.distances.map((distance) => (
-              <span
-                key={distance}
-                className="font-mono-tabular rounded border border-white/25 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-white"
-              >
-                {distance}
-              </span>
-            ))}
+            <span className="font-mono-tabular rounded border border-white/25 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-white">
+              5KM
+            </span>
           </div>
 
           <h2 className="font-display mt-4 text-3xl font-bold uppercase tracking-tight sm:text-4xl">
@@ -44,7 +80,7 @@ export function HomepageCountdownSection({
 
         <div className="mx-auto mt-8 max-w-xl">
           <EventCountdown
-            targetDateUtc={featuredEvent.eventDateUtc}
+            targetDateUtc={featuredEvent.eventDate}
             label={copy.countdown.label}
             onDark
           />
@@ -57,27 +93,15 @@ export function HomepageCountdownSection({
                 className="size-4 shrink-0 text-white/75"
                 aria-hidden="true"
               />
-              {copy.countdown.sundayPrefix},{" "}
-              {formatVietnamDateTime(featuredEvent.eventDateUtc)} (ICT)
+              {formatVietnamDateTime(featuredEvent.eventDate)} (ICT)
             </span>
             <span className="inline-flex items-center gap-2 font-medium">
               <MapPin
                 className="size-4 shrink-0 text-white/75"
                 aria-hidden="true"
               />
-              <span>{copy.countdown.location}</span>
+              <span>{featuredEvent.location}</span>
             </span>
-            {featuredEvent.mapUrl ? (
-              <a
-                href={featuredEvent.mapUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-semibold text-white underline underline-offset-4 hover:text-white/80"
-              >
-                {copy.countdown.googleMaps}
-                <ExternalLink className="size-3.5" />
-              </a>
-            ) : null}
           </div>
 
           <div className="mt-8">

@@ -486,88 +486,88 @@ Status: Completed
 
 ## Phase 6 — Runner Portal & Registration
 
-Status: Not Started
+Status: Completed
 
 ### Homepage
 
-- [ ] Tạo Homepage mang thương hiệu WAVE.
-- [ ] Hero Section.
-- [ ] Giới thiệu cộng đồng WAVE.
-- [ ] Hiển thị Upcoming Events.
-- [ ] Hiển thị Past Events.
-- [ ] Hiển thị Join the WAVE CTA.
+- [x] Tạo Homepage mang thương hiệu WAVE.
+- [x] Hero Section.
+- [x] Giới thiệu cộng đồng WAVE.
+- [x] Hiển thị Upcoming Events *(sự kiện nổi bật trên Homepage + danh sách đầy đủ trên `/events` & `/api/events`)*.
+- [x] Hiển thị Past Events *(tab Đã diễn ra trên `/events` & `/api/events` + carousel Social Run Highlights trên Homepage)*.
+- [x] Hiển thị Join the WAVE CTA.
 
 ### Event Detail
 
-- [ ] Tạo route /events/[slug].
-- [ ] Hiển thị tên sự kiện.
-- [ ] Hiển thị mô tả.
-- [ ] Hiển thị ngày giờ.
-- [ ] Hiển thị địa điểm.
-- [ ] Hiển thị tổng số suất.
-- [ ] Hiển thị số lượng đã đăng ký.
-- [ ] Hiển thị số suất còn lại.
-- [ ] Hiển thị Registration Progress.
-- [ ] Hiển thị trạng thái đăng ký.
+- [x] Tạo route /events/[slug].
+- [x] Hiển thị tên sự kiện.
+- [x] Hiển thị mô tả.
+- [x] Hiển thị ngày giờ.
+- [x] Hiển thị địa điểm.
+- [x] Hiển thị tổng số suất.
+- [x] Hiển thị số lượng đã đăng ký.
+- [x] Hiển thị số suất còn lại.
+- [x] Hiển thị Registration Progress.
+- [x] Hiển thị trạng thái đăng ký.
 
 ### Registration Form
 
-- [ ] Load form schema từ database.
-- [ ] Render dynamic form.
-- [ ] Validate frontend.
-- [ ] Validate backend.
-- [ ] Submit registration.
-- [ ] Loading state.
-- [ ] Disable button khi submit.
-- [ ] Chống double submit.
-- [ ] Hiển thị validation errors.
-- [ ] Giữ dữ liệu đã nhập nếu submit thất bại.
-- [ ] Hiển thị đăng ký thành công.
+- [x] Load form schema từ database.
+- [x] Render dynamic form.
+- [x] Validate frontend.
+- [x] Validate backend.
+- [x] Submit registration.
+- [x] Loading state.
+- [x] Disable button khi submit.
+- [x] Chống double submit.
+- [x] Hiển thị validation errors.
+- [x] Giữ dữ liệu đã nhập nếu submit thất bại.
+- [x] Hiển thị đăng ký thành công.
 
 ### Registration Validation
 
-- [ ] Kiểm tra event tồn tại.
-- [ ] Kiểm tra event đã publish.
-- [ ] Kiểm tra registration open time.
-- [ ] Kiểm tra registration close time.
-- [ ] Kiểm tra manual registration status.
-- [ ] Kiểm tra remaining slots.
-- [ ] Chuẩn hóa email trim + lowercase.
-- [ ] Kiểm tra duplicate email.
-- [ ] Validate answers theo form schema.
-- [ ] Từ chối các field không hợp lệ.
+- [x] Kiểm tra event tồn tại.
+- [x] Kiểm tra event đã publish.
+- [x] Kiểm tra registration open time.
+- [x] Kiểm tra registration close time.
+- [x] Kiểm tra manual registration status.
+- [x] Kiểm tra remaining slots.
+- [x] Chuẩn hóa email trim + lowercase.
+- [x] Kiểm tra duplicate email.
+- [x] Validate answers theo form schema.
+- [x] Từ chối các field không hợp lệ.
 
 ### Database Transaction
 
-- [ ] Tạo registration transaction.
-- [ ] Sử dụng PostgreSQL locking theo event.
-- [ ] Kiểm tra capacity bên trong transaction.
-- [ ] Kiểm tra trạng thái event bên trong transaction.
-- [ ] Lưu registration.
-- [ ] Lưu answers bằng JSONB.
-- [ ] Xử lý unique constraint violation.
-- [ ] Đồng bộ locking với thay đổi capacity.
-- [ ] Đồng bộ locking với mở/đóng form.
-- [ ] Đồng bộ locking với thay đổi form.
-- [ ] Đồng bộ locking với hủy đăng ký.
-- [ ] Đảm bảo không vượt capacity.
+- [x] Tạo registration transaction.
+- [x] Sử dụng PostgreSQL locking theo event.
+- [x] Kiểm tra capacity bên trong transaction.
+- [x] Kiểm tra trạng thái event bên trong transaction.
+- [x] Lưu registration.
+- [x] Lưu answers bằng JSONB.
+- [x] Xử lý unique constraint violation.
+- [x] Đồng bộ locking với thay đổi capacity.
+- [x] Đồng bộ locking với mở/đóng form.
+- [x] Đồng bộ locking với thay đổi form.
+- [x] Đồng bộ locking với hủy đăng ký.
+- [x] Đảm bảo không vượt capacity.
 
 ### Registration States
 
-- [ ] Registration Success.
-- [ ] Sold Out.
-- [ ] Registration Closed.
-- [ ] Registration Not Open.
-- [ ] Event Not Found.
-- [ ] Duplicate Registration.
-- [ ] Server Error.
+- [x] Registration Success.
+- [x] Sold Out.
+- [x] Registration Closed.
+- [x] Registration Not Open.
+- [x] Event Not Found.
+- [x] Duplicate Registration.
+- [x] Server Error.
 
 ### Security
 
-- [ ] Basic rate limiting.
-- [ ] Chống spam registration.
-- [ ] Không công khai danh sách runner.
-- [ ] Không công khai thông tin cá nhân runner.
+- [x] Basic rate limiting.
+- [x] Chống spam registration.
+- [x] Không công khai danh sách runner.
+- [x] Không công khai thông tin cá nhân runner.
 
 ### Acceptance Criteria
 
@@ -1165,7 +1165,7 @@ Không tự động triển khai phase tiếp theo.
 | 3     | Basic Authentication         | Completed   |
 | 4     | Event Management             | Completed   |
 | 5     | Dynamic Form Builder         | Completed   |
-| 6     | Runner Portal & Registration | Not Started |
+| 6     | Runner Portal & Registration | Completed   |
 | 7     | Runner Management & Excel    | Not Started |
 | 8     | Testing & Security           | Not Started |
 | 9     | Deployment & Release         | Not Started |

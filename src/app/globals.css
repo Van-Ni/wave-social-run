@@ -129,29 +129,3 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
-
-@keyframes wave-marquee {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    transform: translate3d(-50%, 0, 0);
-  }
-}
-
-.wave-marquee-track {
-  display: flex;
-  width: max-content;
-  animation: wave-marquee 34s linear infinite;
-  will-change: transform;
-}
-
-.wave-marquee-group:hover .wave-marquee-track {
-  animation-play-state: paused;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .wave-marquee-track {
-    animation: none;
-  }
-}

@@ -1,72 +1,93 @@
 "use client";
 
-import { useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { motion, useReducedMotion, type PanInfo } from "framer-motion";
 import {
-  motion,
-  useReducedMotion,
-  useScroll,
-  useTransform,
-} from "framer-motion";
-import { ArrowUpRight, Camera, MapPin } from "lucide-react";
+  ArrowUpRight,
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  MapPin,
+} from "lucide-react";
 import { useLandingLocale } from "@/components/public/landing-locale-provider";
 import {
   Reveal,
-  StaggerGroup,
-  StaggerItem,
   WAVE_EASE,
 } from "@/components/public/motion-primitives";
 import { WaveSocialLinks } from "@/components/public/wave-social-links";
 import { WaveLogo } from "@/components/shared/wave-logo";
 import { Button } from "@/components/ui/button";
-import type { LocalizedSocialRunCopy } from "@/lib/landing-i18n";
 import {
   SOCIAL_RUN_GALLERY_FRAMES,
-  type MockSocialRunHighlight,
   type SocialRunGalleryFrame,
 } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { WAVE_BRAND } from "@/lib/wave-brand";
 
-const COVER_THEME_CLASSES: Record<MockSocialRunHighlight["theme"], string> = {
+const COVER_THEME_CLASSES: Record<SocialRunGalleryFrame["theme"], string> = {
   tide: "bg-[var(--wave-tide)] text-white",
   ink: "bg-[var(--wave-ink)] text-white",
   cobalt: "bg-[#0022A8] text-white",
   slate: "bg-[#161D2F] text-white",
 };
 
+const AUTOPLAY_INTERVAL_MS = 4500;
+const CARD_GAP_PX = 20;
+
 function GalleryReelCard({
   frame,
   locale,
   photoSlotLabel,
+  isActive,
+  onSelect,
 }: {
   frame: SocialRunGalleryFrame;
   locale: "vi" | "en";
   photoSlotLabel: string;
+  isActive: boolean;
+  onSelect: () => void;
 }) {
   const caption = locale === "en" ? frame.captionEn : frame.captionVi;
 
   return (
-    <figure className="group relative aspect-[16/10] w-[270px] shrink-0 overflow-hidden rounded-xl border border-border bg-card shadow-xs sm:w-[330px] md:w-[370px]">
+    <motion.figure
+      onClick={onSelect}
+      animate={{
+        scale: isActive ? 1 : 0.975,
+        opacity: isActive ? 1 : 0.88,
+      }}
+      whileHover={{ y: -4, opacity: 1 }}
+      transition={{ duration: 0.32, ease: WAVE_EASE }}
+      className={cn(
+        "group relative aspect-[16/10] w-[285px] shrink-0 cursor-pointer select-none overflow-hidden rounded-xl border bg-card transition-shadow duration-300 sm:w-[360px] lg:w-[410px]",
+        isActive
+          ? "border-primary/70 shadow-md shadow-[#0036FF]/10 ring-1 ring-primary/25"
+          : "border-border shadow-xs hover:border-foreground/30",
+      )}
+    >
       {frame.imageSrc ? (
         <>
           <Image
             src={frame.imageSrc}
             alt={frame.imageAlt}
             fill
-            sizes="(max-width: 640px) 270px, (max-width: 768px) 330px, 370px"
+            draggable={false}
+            sizes="(max-width: 640px) 285px, (max-width: 1024px) 360px, 410px"
             className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-[#061133]/85 via-[#061133]/20 to-transparent"
+            className="absolute inset-0 bg-gradient-to-t from-[#061133]/88 via-[#061133]/25 to-transparent"
           />
-          <figcaption className="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-4 text-white">
-            <span className="font-mono-tabular w-fit rounded border border-white/30 bg-[var(--wave-tide)]/85 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em]">
+          <figcaption className="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-4 text-white sm:p-5">
+            <span className="font-mono-tabular w-fit rounded border border-white/30 bg-[var(--wave-tide)]/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em]">
               {frame.edition}
             </span>
-            <p className="text-sm font-bold leading-snug">{caption}</p>
-            <p className="flex items-center gap-1 text-[11px] text-white/80">
+            <p className="text-sm font-bold leading-snug sm:text-base">
+              {caption}
+            </p>
+            <p className="flex items-center gap-1 text-[11px] text-white/85">
               <MapPin className="size-3 shrink-0" aria-hidden="true" />
               <span>{frame.location}</span>
             </p>
@@ -75,7 +96,7 @@ function GalleryReelCard({
       ) : (
         <div
           className={cn(
-            "relative flex h-full w-full flex-col justify-between p-4 transition-transform duration-500 ease-out group-hover:scale-[1.03]",
+            "relative flex h-full w-full flex-col justify-between p-4 transition-transform duration-500 ease-out group-hover:scale-[1.02] sm:p-5",
             COVER_THEME_CLASSES[frame.theme],
           )}
         >
@@ -90,8 +111,8 @@ function GalleryReelCard({
             <WaveLogo variant="white" size="sm" />
           </div>
 
-          <figcaption className="relative space-y-1">
-            <p className="font-display text-base font-bold leading-snug">
+          <figcaption className="relative space-y-1.5">
+            <p className="font-display text-base font-bold leading-snug sm:text-lg">
               {caption}
             </p>
             <div className="flex items-center justify-between gap-2 text-[11px] text-white/75">
@@ -107,32 +128,83 @@ function GalleryReelCard({
           </figcaption>
         </div>
       )}
-    </figure>
+    </motion.figure>
   );
 }
 
-export function SocialRunsShowcase({
-  runs,
-}: {
-  runs: MockSocialRunHighlight[];
-}) {
+export function SocialRunsShowcase() {
   const { locale, copy } = useLandingLocale();
   const s = copy.showcase;
-  const localizedMap = s.runs as Record<string, LocalizedSocialRunCopy>;
   const prefersReducedMotion = useReducedMotion();
-  const sectionRef = useRef<HTMLElement>(null);
 
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start end", "end start"],
+  const totalFrames = SOCIAL_RUN_GALLERY_FRAMES.length;
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const firstCardRef = useRef<HTMLDivElement>(null);
+  const [metrics, setMetrics] = useState({
+    stepPx: 380,
+    maxOffset: 0,
   });
-  const scrollGlideX = useTransform(scrollYProgress, [0, 1], [24, -48]);
 
-  const photoSlotLabel = locale === "en" ? "Photo updating" : "Đang cập nhật ảnh";
+  const measureCarousel = useCallback(() => {
+    const viewport = viewportRef.current;
+    const track = trackRef.current;
+    const firstCard = firstCardRef.current;
+    if (!viewport || !track || !firstCard) return;
+
+    const cardWidth = firstCard.getBoundingClientRect().width;
+    const maxOffset = Math.max(0, track.scrollWidth - viewport.clientWidth);
+    setMetrics({
+      stepPx: cardWidth + CARD_GAP_PX,
+      maxOffset,
+    });
+  }, []);
+
+  useEffect(() => {
+    measureCarousel();
+    window.addEventListener("resize", measureCarousel);
+    return () => window.removeEventListener("resize", measureCarousel);
+  }, [measureCarousel]);
+
+  const handleNext = useCallback(() => {
+    setActiveIndex((prev) => (prev + 1) % totalFrames);
+  }, [totalFrames]);
+
+  const handlePrev = useCallback(() => {
+    setActiveIndex((prev) => (prev - 1 + totalFrames) % totalFrames);
+  }, [totalFrames]);
+
+  // Smooth auto-advance paused when hovering, dragging, or prefers-reduced-motion
+  useEffect(() => {
+    if (prefersReducedMotion || isPaused) return;
+    const timer = window.setInterval(handleNext, AUTOPLAY_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [prefersReducedMotion, isPaused, handleNext]);
+
+  const targetX = -Math.min(activeIndex * metrics.stepPx, metrics.maxOffset);
+
+  function handleDragEnd(
+    _event: MouseEvent | TouchEvent | PointerEvent,
+    info: PanInfo,
+  ) {
+    const swipeThreshold = 45;
+    if (info.offset.x < -swipeThreshold || info.velocity.x < -250) {
+      handleNext();
+    } else if (info.offset.x > swipeThreshold || info.velocity.x > 250) {
+      handlePrev();
+    }
+  }
+
+  const photoSlotLabel =
+    locale === "en" ? "Photo updating" : "Đang cập nhật ảnh";
+  const prevLabel = locale === "en" ? "Previous photo" : "Ảnh trước";
+  const nextLabel = locale === "en" ? "Next photo" : "Ảnh tiếp theo";
 
   return (
     <section
-      ref={sectionRef}
       id="social-runs"
       className="scroll-mt-16 overflow-x-clip border-t border-border bg-[var(--wave-surface)] py-14 sm:py-16 md:py-20"
     >
@@ -161,148 +233,150 @@ export function SocialRunsShowcase({
             </a>
           </Button>
         </Reveal>
-      </div>
 
-      {/* Continuous Rolling Photo Strip + Scroll-Linked Glide */}
-      <Reveal delay={0.08} className="mt-8">
-        <div
-          className="wave-marquee-group relative overflow-hidden py-2"
-          aria-label="WAVE Social Run photo highlights reel"
-        >
+        {/* Interactive Photo Carousel with Prev / Next + Swipe + Smooth Animation */}
+        <Reveal delay={0.08} className="mt-8">
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[var(--wave-surface)] to-transparent sm:w-20"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-[var(--wave-surface)] to-transparent sm:w-20"
-          />
-
-          <motion.div
-            style={prefersReducedMotion ? undefined : { x: scrollGlideX }}
-            className="will-change-transform"
+            role="region"
+            aria-roledescription="carousel"
+            aria-label="WAVE Social Run photo highlights"
+            tabIndex={0}
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => setIsPaused(false)}
+            onFocus={() => setIsPaused(true)}
+            onBlur={() => setIsPaused(false)}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowRight") {
+                event.preventDefault();
+                handleNext();
+              } else if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                handlePrev();
+              }
+            }}
+            className="space-y-4 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <div className="wave-marquee-track">
-              {/* Primary set */}
-              <div className="flex shrink-0 gap-4 pr-4 sm:gap-5 sm:pr-5">
-                {SOCIAL_RUN_GALLERY_FRAMES.map((frame) => (
-                  <GalleryReelCard
-                    key={frame.id}
-                    frame={frame}
-                    locale={locale}
-                    photoSlotLabel={photoSlotLabel}
-                  />
-                ))}
-              </div>
-              {/* Seamless duplicate set for infinite rolling loop */}
-              <div
-                aria-hidden="true"
-                className="flex shrink-0 gap-4 pr-4 sm:gap-5 sm:pr-5"
+            {/* Carousel Viewport */}
+            <div ref={viewportRef} className="relative overflow-hidden py-1.5">
+              <motion.div
+                ref={trackRef}
+                drag={prefersReducedMotion ? false : "x"}
+                dragConstraints={{
+                  left: -metrics.maxOffset - 24,
+                  right: 24,
+                }}
+                dragElastic={0.14}
+                onDragStart={() => setIsPaused(true)}
+                onDragEnd={(event, info) => {
+                  handleDragEnd(event, info);
+                  setIsPaused(false);
+                }}
+                animate={{ x: targetX }}
+                transition={
+                  prefersReducedMotion
+                    ? { duration: 0 }
+                    : { duration: 0.58, ease: WAVE_EASE }
+                }
+                className="flex cursor-grab gap-5 active:cursor-grabbing will-change-transform"
               >
-                {SOCIAL_RUN_GALLERY_FRAMES.map((frame) => (
-                  <GalleryReelCard
-                    key={`${frame.id}-clone`}
-                    frame={frame}
-                    locale={locale}
-                    photoSlotLabel={photoSlotLabel}
-                  />
+                {SOCIAL_RUN_GALLERY_FRAMES.map((frame, index) => (
+                  <div
+                    key={frame.id}
+                    ref={index === 0 ? firstCardRef : undefined}
+                    className="shrink-0"
+                  >
+                    <GalleryReelCard
+                      frame={frame}
+                      locale={locale}
+                      photoSlotLabel={photoSlotLabel}
+                      isActive={index === activeIndex}
+                      onSelect={() => setActiveIndex(index)}
+                    />
+                  </div>
                 ))}
+              </motion.div>
+            </div>
+
+            {/* Carousel Controls: Dots + Counter + Prev / Next */}
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                {SOCIAL_RUN_GALLERY_FRAMES.map((frame, index) => {
+                  const isCurrent = index === activeIndex;
+                  return (
+                    <button
+                      key={frame.id}
+                      type="button"
+                      aria-label={`Slide ${index + 1} / ${totalFrames}`}
+                      aria-current={isCurrent ? "true" : undefined}
+                      onClick={() => setActiveIndex(index)}
+                      className={cn(
+                        "relative h-2 overflow-hidden rounded-full transition-all duration-300",
+                        isCurrent
+                          ? "w-8 bg-primary/25"
+                          : "w-2 bg-border hover:bg-muted-foreground/50",
+                      )}
+                    >
+                      {isCurrent ? (
+                        <motion.span
+                          key={`progress-${activeIndex}-${isPaused ? "paused" : "run"}`}
+                          initial={{ scaleX: isPaused || prefersReducedMotion ? 1 : 0 }}
+                          animate={{ scaleX: 1 }}
+                          transition={{
+                            duration:
+                              isPaused || prefersReducedMotion
+                                ? 0
+                                : AUTOPLAY_INTERVAL_MS / 1000,
+                            ease: "linear",
+                          }}
+                          className="absolute inset-0 origin-left rounded-full bg-primary"
+                        />
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="font-mono-tabular mr-1 text-xs font-semibold text-muted-foreground">
+                  {String(activeIndex + 1).padStart(2, "0")} /{" "}
+                  {String(totalFrames).padStart(2, "0")}
+                </span>
+
+                <motion.div
+                  whileHover={prefersReducedMotion ? undefined : { scale: 1.06 }}
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.94 }}
+                >
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label={prevLabel}
+                    onClick={handlePrev}
+                    className="size-9 rounded-full bg-background hover:border-primary hover:text-primary"
+                  >
+                    <ChevronLeft className="size-4" />
+                  </Button>
+                </motion.div>
+
+                <motion.div
+                  whileHover={prefersReducedMotion ? undefined : { scale: 1.06 }}
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.94 }}
+                >
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label={nextLabel}
+                    onClick={handleNext}
+                    className="size-9 rounded-full bg-background hover:border-primary hover:text-primary"
+                  >
+                    <ChevronRight className="size-4" />
+                  </Button>
+                </motion.div>
               </div>
             </div>
-          </motion.div>
-        </div>
-      </Reveal>
-
-      {/* Social Run Event Cards */}
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <StaggerGroup className="mt-8 grid gap-6 sm:grid-cols-2">
-          {runs.map((run) => {
-            const loc = localizedMap[run.id];
-            const title = loc?.title ?? run.title;
-            const location = loc?.location ?? run.location;
-            const summary = loc?.summary ?? run.summary;
-            const photoLabel = loc?.photoLabel ?? "Social Run Gallery";
-
-            return (
-              <StaggerItem key={run.id}>
-                <motion.article
-                  whileHover={{ y: -4 }}
-                  transition={{ duration: 0.22, ease: WAVE_EASE }}
-                  className="group flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card transition-colors hover:border-foreground/25"
-                >
-                  <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-border">
-                    {run.imageSrc ? (
-                      <Image
-                        src={run.imageSrc}
-                        alt={run.imageAlt}
-                        fill
-                        sizes="(max-width: 640px) 100vw, 50vw"
-                        className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-                      />
-                    ) : (
-                      <div
-                        className={cn(
-                          "relative flex h-full w-full flex-col justify-between p-5 transition-transform duration-500 ease-out group-hover:scale-[1.03]",
-                          COVER_THEME_CLASSES[run.theme],
-                        )}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono-tabular rounded border border-white/25 bg-white/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.16em]">
-                            {run.edition} · {run.dateLabel}
-                          </span>
-                          <WaveLogo variant="white" size="sm" />
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <div className="flex flex-wrap gap-1.5">
-                            {run.distances.map((distance) => (
-                              <span
-                                key={distance}
-                                className="font-mono-tabular rounded border border-white/25 px-2 py-0.5 text-[11px] font-semibold"
-                              >
-                                {distance}
-                              </span>
-                            ))}
-                          </div>
-                          <p className="font-display text-xl font-bold uppercase tracking-tight sm:text-2xl">
-                            {title}
-                          </p>
-                          <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-white/70">
-                            <Camera className="size-3.5" aria-hidden="true" />
-                            <span>{photoLabel}</span>
-                          </p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex flex-1 flex-col justify-between space-y-3 p-5">
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-lg font-bold tracking-tight text-foreground">
-                          {title}
-                        </h3>
-                        <span className="font-mono-tabular text-xs font-semibold text-muted-foreground">
-                          {run.dateLabel}
-                        </span>
-                      </div>
-                      <p className="flex items-center gap-1.5 text-xs font-medium text-primary">
-                        <MapPin
-                          className="size-3.5 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span>{location}</span>
-                      </p>
-                      <p className="text-sm leading-relaxed text-muted-foreground">
-                        {summary}
-                      </p>
-                    </div>
-                  </div>
-                </motion.article>
-              </StaggerItem>
-            );
-          })}
-        </StaggerGroup>
+          </div>
+        </Reveal>
 
         <Reveal delay={0.1}>
           <div className="mt-10 flex flex-col items-start justify-between gap-5 rounded-lg border border-border bg-background p-6 sm:flex-row sm:items-center">

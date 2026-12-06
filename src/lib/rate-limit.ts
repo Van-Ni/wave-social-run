@@ -126,3 +126,8 @@ export const REGISTER_RATE_LIMIT: RateLimitConfig = {
   windowMs: 15 * 60 * 1000, // 5 attempts per 15 minutes
 };
 
+export const PUBLIC_REGISTRATION_RATE_LIMIT: RateLimitConfig = {
+  limit: 10,
+  windowMs: 15 * 60 * 1000, // 10 submissions per 15 minutes per IP + event
+};
+

@@ -307,6 +307,8 @@ const dateFieldSchema = z
   })
   .strict();
 
+// Zod v3 discriminatedUnion requires plain ZodObject branches; cross-field
+// checkbox bounds are enforced in formFieldSchema.superRefine below.
 const rawFormFieldSchema = z.discriminatedUnion("type", [
   shortTextFieldSchema,
   longTextFieldSchema,
@@ -855,4 +857,3 @@ export function validateFormAnswers(
     },
   };
 }
-

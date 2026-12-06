@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { PublicEventsCatalog } from "@/components/public/public-events-catalog";
-import { getMockPublicEvents } from "@/lib/mock-data";
+import { listPublicPublishedEvents } from "@/services/registration.service";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Danh sách sự kiện",
@@ -8,8 +10,9 @@ export const metadata: Metadata = {
     "Lịch các buổi chạy WAVE Social Run sắp diễn ra và lưu trữ những kỳ chạy trước.",
 };
 
-export default function PublicEventsPage() {
-  const events = getMockPublicEvents();
+export default async function PublicEventsPage() {
+  const { upcoming, past } = await listPublicPublishedEvents();
+  const events = [...upcoming, ...past];
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 md:py-14">
@@ -21,7 +24,7 @@ export default function PublicEventsPage() {
           Tất cả sự kiện
         </h1>
         <p className="max-w-2xl text-sm text-muted-foreground sm:text-base">
-          Chọn buổi chạy sắp tới để xem lộ trình và đăng ký tham gia cùng cộng
+          Chọn buổi chạy sắp tới để xem lịch trình và đăng ký tham gia cùng cộng
           đồng WAVE Đà Nẵng.
         </p>
       </div>
@@ -30,4 +33,3 @@ export default function PublicEventsPage() {
     </div>
   );
 }
-

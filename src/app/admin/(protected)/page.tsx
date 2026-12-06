@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CalendarCheck2,
   CalendarDays,
+  FileSliders,
   Plus,
   Ticket,
   Users,
@@ -113,6 +114,12 @@ export default async function AdminDashboardPage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/admin/events/${featuredEvent.id}/form`}>
+                  <FileSliders className="size-4" />
+                  Thiết kế Form
+                </Link>
+              </Button>
               <Button asChild variant="outline" size="sm">
                 <Link href={`/admin/events/${featuredEvent.id}/edit`}>
                   Chỉnh sửa
