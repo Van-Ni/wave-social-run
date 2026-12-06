@@ -1,0 +1,131 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme inline {
+  /* Fonts */
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-plus-jakarta), ui-sans-serif, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+
+  /* Core Semantic Palette */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Brand Direct Tokens */
+  --color-wave-tide: var(--wave-tide);
+  --color-wave-tide-hover: var(--wave-tide-hover);
+  --color-wave-tide-soft: var(--wave-tide-soft);
+  --color-wave-foam: var(--wave-foam);
+  --color-wave-ink: var(--wave-ink);
+  --color-wave-surface: var(--wave-surface);
+
+  /* Radius Scale */
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 8px);
+
+  /* Subtle Editorial Shadows */
+  --shadow-xs: 0 1px 2px 0 rgb(10 13 20 / 0.04);
+  --shadow-sm: 0 2px 6px -1px rgb(10 13 20 / 0.06);
+}
+
+:root {
+  /* Official WAVE Brand Palette (extracted from Foam on Tide.png) */
+  --wave-tide: #0036ff;
+  --wave-tide-hover: #002ad1;
+  --wave-tide-soft: #eef2ff;
+  --wave-tide-border: #c7d4ff;
+  --wave-foam: #ffffff;
+  --wave-ink: #0a0d14;
+  --wave-surface: #f4f6fa;
+
+  /* Semantic UI Tokens */
+  --radius: 0.5rem;
+  --background: #ffffff;
+  --foreground: #0a0d14;
+  --card: #ffffff;
+  --card-foreground: #0a0d14;
+  --popover: #ffffff;
+  --popover-foreground: #0a0d14;
+  --primary: #0036ff;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f6fa;
+  --secondary-foreground: #0a0d14;
+  --muted: #f4f6fa;
+  --muted-foreground: #525d73;
+  --accent: #eef2ff;
+  --accent-foreground: #002ad1;
+  --destructive: #dc2626;
+  --border: #e2e7f0;
+  --input: #d5dce8;
+  --ring: #0036ff;
+
+  /* Status Tokens */
+  --status-open-bg: #ecfdf5;
+  --status-open-fg: #065f46;
+  --status-open-border: #a7f3d0;
+
+  --status-notopen-bg: #eef2ff;
+  --status-notopen-fg: #002ad1;
+  --status-notopen-border: #c7d4ff;
+
+  --status-soldout-bg: #fffbeb;
+  --status-soldout-fg: #92400e;
+  --status-soldout-border: #fde68a;
+
+  --status-closed-bg: #f1f5f9;
+  --status-closed-fg: #334155;
+  --status-closed-border: #cbd5e1;
+
+  --status-cancelled-bg: #fef2f2;
+  --status-cancelled-fg: #991b1b;
+  --status-cancelled-border: #fecaca;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased selection:bg-primary/15 selection:text-primary;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

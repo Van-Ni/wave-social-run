@@ -1,0 +1,100 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { CalendarX2 } from "lucide-react";
+import { EventCard } from "@/components/public/event-card";
+import { SearchInput } from "@/components/shared/search-input";
+import { EmptyState } from "@/components/shared/status-states";
+import { Button } from "@/components/ui/button";
+import type { MockEvent } from "@/lib/mock-data";
+
+type FilterTab = "all" | "upcoming" | "open" | "past";
+
+const FILTER_TABS: Array<{ id: FilterTab; label: string }> = [
+  { id: "all", label: "Tất cả" },
+  { id: "upcoming", label: "Sắp diễn ra" },
+  { id: "open", label: "Đang mở đăng ký" },
+  { id: "past", label: "Đã diễn ra" },
+];
+
+export function PublicEventsCatalog({ events }: { events: MockEvent[] }) {
+  const [activeTab, setActiveTab] = useState<FilterTab>("all");
+  const [query, setQuery] = useState("");
+
+  const filtered = useMemo(() => {
+    const normalized = query.trim().toLowerCase();
+    return events.filter((event) => {
+      if (activeTab === "upcoming" && event.isPast) return false;
+      if (activeTab === "open" && event.availability !== "OPEN") return false;
+      if (activeTab === "past" && !event.isPast) return false;
+      if (!normalized) return true;
+      return (
+        event.title.toLowerCase().includes(normalized) ||
+        event.location.toLowerCase().includes(normalized) ||
+        event.edition.toLowerCase().includes(normalized)
+      );
+    });
+  }, [activeTab, events, query]);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 border-b border-border pb-6 md:flex-row md:items-center md:justify-between">
+        <div
+          role="tablist"
+          aria-label="Lọc sự kiện"
+          className="flex flex-wrap gap-2"
+        >
+          {FILTER_TABS.map((tab) => (
+            <Button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              variant={activeTab === tab.id ? "default" : "outline"}
+              size="sm"
+              onClick={() => setActiveTab(tab.id)}
+            >
+              {tab.label}
+            </Button>
+          ))}
+        </div>
+
+        <SearchInput
+          value={query}
+          onChange={setQuery}
+          placeholder="Tìm theo tên sự kiện, địa điểm..."
+          ariaLabel="Tìm kiếm sự kiện WAVE"
+          className="w-full md:w-80"
+        />
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={<CalendarX2 className="size-5" aria-hidden="true" />}
+          title="Không tìm thấy sự kiện phù hợp"
+          description="Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm để xem các buổi WAVE Social Run khác."
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setActiveTab("all");
+                setQuery("");
+              }}
+            >
+              Đặt lại bộ lọc
+            </Button>
+          }
+        />
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((event) => (
+            <EventCard key={event.id} event={event} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
