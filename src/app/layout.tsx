@@ -4,6 +4,7 @@ import {
   Plus_Jakarta_Sans,
   Space_Grotesk,
 } from "next/font/google";
+import { WaveMotionProvider } from "@/components/public/motion-primitives";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -48,7 +49,7 @@ export default function RootLayout({
       className={`${plusJakartaSans.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
     >
       <body className="min-h-screen font-sans">
-        {children}
+        <WaveMotionProvider>{children}</WaveMotionProvider>
         <Toaster />
       </body>
     </html>

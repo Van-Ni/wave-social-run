@@ -3,11 +3,16 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import { ArrowDownRight, Menu, X } from "lucide-react";
 import {
   LanguageToggle,
   useLandingLocale,
 } from "@/components/public/landing-locale-provider";
+import {
+  ScrollProgressBar,
+  WAVE_EASE,
+} from "@/components/public/motion-primitives";
 import { WaveSocialLinks } from "@/components/public/wave-social-links";
 import { WaveLogo } from "@/components/shared/wave-logo";
 import { Button } from "@/components/ui/button";
@@ -92,49 +97,62 @@ export function PublicNavbar() {
         </div>
       </div>
 
-      {mobileOpen ? (
-        <div
-          id="public-mobile-nav"
-          className="border-t border-border bg-background px-4 py-4 md:hidden"
-        >
-          <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
-            {navLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                onClick={() => setMobileOpen(false)}
-                className="flex min-h-11 items-center rounded-md px-3 text-base font-semibold text-foreground transition-colors hover:bg-muted"
-              >
-                {link.label}
-              </Link>
-            ))}
-            <Link
-              href="/admin"
-              onClick={() => setMobileOpen(false)}
-              className="flex min-h-11 items-center rounded-md px-3 text-base font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              {copy.nav.adminPortal}
-            </Link>
-          </nav>
+      <ScrollProgressBar />
 
-          <div className="mt-4 space-y-3 border-t border-border pt-4">
-            <Button
-              asChild
-              size="lg"
-              className="w-full"
-              onClick={() => setMobileOpen(false)}
-            >
-              <Link href="/#register-now">
-                {copy.nav.ctaMobile}
-                <ArrowDownRight className="size-4" />
-              </Link>
-            </Button>
-            <div className="flex justify-center pt-1">
-              <WaveSocialLinks variant="on-light" iconOnly />
+      <AnimatePresence initial={false}>
+        {mobileOpen ? (
+          <motion.div
+            id="public-mobile-nav"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.24, ease: WAVE_EASE }}
+            className="overflow-hidden border-t border-border bg-background md:hidden"
+          >
+            <div className="px-4 py-4">
+              <nav
+                aria-label="Mobile navigation"
+                className="flex flex-col gap-1"
+              >
+                {navLinks.map((link) => (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setMobileOpen(false)}
+                    className="flex min-h-11 items-center rounded-md px-3 text-base font-semibold text-foreground transition-colors hover:bg-muted"
+                  >
+                    {link.label}
+                  </Link>
+                ))}
+                <Link
+                  href="/admin"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex min-h-11 items-center rounded-md px-3 text-base font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  {copy.nav.adminPortal}
+                </Link>
+              </nav>
+
+              <div className="mt-4 space-y-3 border-t border-border pt-4">
+                <Button
+                  asChild
+                  size="lg"
+                  className="w-full"
+                  onClick={() => setMobileOpen(false)}
+                >
+                  <Link href="/#register-now">
+                    {copy.nav.ctaMobile}
+                    <ArrowDownRight className="size-4" />
+                  </Link>
+                </Button>
+                <div className="flex justify-center pt-1">
+                  <WaveSocialLinks variant="on-light" iconOnly />
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      ) : null}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </header>
   );
 }

@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
 import { Ban, CalendarClock, CheckCircle2, Clock, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useLandingLocale } from "@/components/public/landing-locale-provider";
+import { WAVE_EASE } from "@/components/public/motion-primitives";
 import { SuccessState } from "@/components/shared/status-states";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,22 +64,31 @@ export function EventDetailFormPreview({ event }: { event: MockEvent }) {
       </CardHeader>
 
       <CardContent className="p-5 sm:p-6">
-        {submitted ? (
-          <SuccessState
-            title={r.successTitle}
-            description={`${r.successDescPrefix} ${event.title} ${r.successDescAt} ${formatVietnamDateTime(event.eventDateUtc)} (ICT).`}
-            action={
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setSubmitted(false)}
-              >
-                {r.registerAnother}
-              </Button>
-            }
-          />
-        ) : event.availability === "SOLD_OUT" ? (
+        <AnimatePresence mode="wait">
+          {submitted ? (
+            <motion.div
+              key="submitted"
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              transition={{ duration: 0.25, ease: WAVE_EASE }}
+            >
+              <SuccessState
+                title={r.successTitle}
+                description={`${r.successDescPrefix} ${event.title} ${r.successDescAt} ${formatVietnamDateTime(event.eventDateUtc)} (ICT).`}
+                action={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSubmitted(false)}
+                  >
+                    {r.registerAnother}
+                  </Button>
+                }
+              />
+            </motion.div>
+          ) : event.availability === "SOLD_OUT" ? (
           <div className="space-y-5 rounded-lg border border-[var(--status-soldout-border)] bg-[var(--status-soldout-bg)]/60 p-5 text-center">
             <div className="mx-auto flex size-12 items-center justify-center rounded-full border border-[var(--status-soldout-border)] bg-background text-[var(--status-soldout-fg)]">
               <Users className="size-5" aria-hidden="true" />
@@ -231,7 +242,8 @@ export function EventDetailFormPreview({ event }: { event: MockEvent }) {
               {r.submitButton}
             </Button>
           </form>
-        )}
+          )}
+        </AnimatePresence>
       </CardContent>
     </Card>
   );

@@ -2,6 +2,7 @@
 
 import { EventDetailFormPreview } from "@/components/public/event-detail-form-preview";
 import { useLandingLocale } from "@/components/public/landing-locale-provider";
+import { Reveal } from "@/components/public/motion-primitives";
 import type { MockEvent } from "@/lib/mock-data";
 
 export function HomepageRegistrationSection({
@@ -17,7 +18,7 @@ export function HomepageRegistrationSection({
       className="scroll-mt-16 bg-background py-14 sm:py-16 md:py-20"
     >
       <div className="mx-auto max-w-xl px-4 sm:px-6">
-        <div className="mb-8 space-y-2 text-center">
+        <Reveal className="mb-8 space-y-2 text-center">
           <p className="font-mono-tabular text-xs font-bold uppercase tracking-[0.2em] text-primary">
             {copy.registration.eyebrow} · {featuredEvent.edition}
           </p>
@@ -27,9 +28,11 @@ export function HomepageRegistrationSection({
           <p className="text-sm text-muted-foreground sm:text-base">
             {featuredEvent.distances.join(" · ")} · {copy.countdown.location}
           </p>
-        </div>
+        </Reveal>
 
-        <EventDetailFormPreview event={featuredEvent} />
+        <Reveal delay={0.08}>
+          <EventDetailFormPreview event={featuredEvent} />
+        </Reveal>
       </div>
     </section>
   );

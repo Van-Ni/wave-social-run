@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { motion } from "framer-motion";
 import { CalendarX2 } from "lucide-react";
 import { EventCard } from "@/components/public/event-card";
+import { WAVE_EASE } from "@/components/public/motion-primitives";
 import { SearchInput } from "@/components/shared/search-input";
 import { EmptyState } from "@/components/shared/status-states";
 import { Button } from "@/components/ui/button";
@@ -89,8 +91,20 @@ export function PublicEventsCatalog({ events }: { events: MockEvent[] }) {
         />
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((event) => (
-            <EventCard key={event.id} event={event} />
+          {filtered.map((event, index) => (
+            <motion.div
+              key={event.id}
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              whileHover={{ y: -3 }}
+              transition={{
+                duration: 0.36,
+                delay: Math.min(index * 0.05, 0.25),
+                ease: WAVE_EASE,
+              }}
+            >
+              <EventCard event={event} />
+            </motion.div>
           ))}
         </div>
       )}

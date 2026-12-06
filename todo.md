@@ -320,77 +320,77 @@ hoặc phân quyền phức tạp.
 
 ## Phase 4 — Event Management
 
-Status: Not Started
+Status: Completed
 
 ### Event Information
 
-- [ ] Event title.
-- [ ] Event slug.
-- [ ] Event description.
-- [ ] Event location.
-- [ ] Event date.
-- [ ] Event time.
-- [ ] Registration open time.
-- [ ] Registration close time.
-- [ ] Maximum participants.
-- [ ] Banner URL (Optional).
-- [ ] Event status.
-- [ ] Registration status.
+- [x] Event title.
+- [x] Event slug.
+- [x] Event description.
+- [x] Event location.
+- [x] Event date.
+- [x] Event time.
+- [x] Registration open time.
+- [x] Registration close time.
+- [x] Maximum participants.
+- [x] Banner URL (Optional).
+- [x] Event status.
+- [x] Registration status.
 
 ### Event Management UI
 
-- [ ] Tạo trang /admin/events.
-- [ ] Hiển thị danh sách sự kiện.
-- [ ] Tạo sự kiện mới.
-- [ ] Xem chi tiết sự kiện.
-- [ ] Chỉnh sửa sự kiện.
-- [ ] Sao chép sự kiện.
-- [ ] Archive sự kiện.
-- [ ] Tìm kiếm sự kiện.
-- [ ] Lọc theo trạng thái sự kiện.
+- [x] Tạo trang /admin/events.
+- [x] Hiển thị danh sách sự kiện.
+- [x] Tạo sự kiện mới.
+- [x] Xem chi tiết sự kiện.
+- [x] Chỉnh sửa sự kiện.
+- [x] Sao chép sự kiện.
+- [x] Archive sự kiện.
+- [x] Tìm kiếm sự kiện.
+- [x] Lọc theo trạng thái sự kiện.
 
 ### Event Status
 
-- [ ] DRAFT.
-- [ ] PUBLISHED.
-- [ ] ARCHIVED.
+- [x] DRAFT.
+- [x] PUBLISHED.
+- [x] ARCHIVED.
 
 ### Registration Availability
 
-- [ ] NOT_OPEN.
-- [ ] OPEN.
-- [ ] SOLD_OUT.
-- [ ] CLOSED.
+- [x] NOT_OPEN.
+- [x] OPEN.
+- [x] SOLD_OUT.
+- [x] CLOSED.
 
 ### Registration Control
 
-- [ ] Publish Event.
-- [ ] Unpublish Event.
-- [ ] Open Registration.
-- [ ] Close Registration.
-- [ ] Thiết lập giới hạn runner.
-- [ ] Thay đổi giới hạn runner.
-- [ ] Tự động ngừng đăng ký khi đủ số lượng.
-- [ ] Tự động ngừng đăng ký khi hết thời gian.
+- [x] Publish Event.
+- [x] Unpublish Event.
+- [x] Open Registration.
+- [x] Close Registration.
+- [x] Thiết lập giới hạn runner.
+- [x] Thay đổi giới hạn runner.
+- [x] Tự động ngừng đăng ký khi đủ số lượng.
+- [x] Tự động ngừng đăng ký khi hết thời gian.
 
 ### Duplicate Event
 
-- [ ] Sao chép thông tin sự kiện.
-- [ ] Sao chép form configuration.
-- [ ] Tạo event ID mới.
-- [ ] Tạo slug mới.
-- [ ] Đặt trạng thái DRAFT.
-- [ ] Không sao chép danh sách runner.
+- [x] Sao chép thông tin sự kiện.
+- [x] Sao chép form configuration.
+- [x] Tạo event ID mới.
+- [x] Tạo slug mới.
+- [x] Đặt trạng thái DRAFT.
+- [x] Không sao chép danh sách runner.
 
 ### Validation
 
-- [ ] Validate event title.
-- [ ] Validate unique slug.
-- [ ] Validate capacity > 0.
-- [ ] Validate event date.
-- [ ] Validate registration time.
-- [ ] Không giảm capacity thấp hơn số runner hợp lệ.
-- [ ] Không xóa cứng sự kiện đã có runner.
+- [x] Validate event title.
+- [x] Validate unique slug.
+- [x] Validate capacity > 0.
+- [x] Validate event date.
+- [x] Validate registration time.
+- [x] Không giảm capacity thấp hơn số runner hợp lệ.
+- [x] Không xóa cứng sự kiện đã có runner.
 
 ### Acceptance Criteria
 
@@ -1162,7 +1162,7 @@ Không tự động triển khai phase tiếp theo.
 | 1     | Project Setup & Database     | Completed   |
 | 2     | Design System & Layout       | Completed   |
 | 3     | Basic Authentication         | Completed   |
-| 4     | Event Management             | Not Started |
+| 4     | Event Management             | Completed   |
 | 5     | Dynamic Form Builder         | Not Started |
 | 6     | Runner Portal & Registration | Not Started |
 | 7     | Runner Management & Excel    | Not Started |

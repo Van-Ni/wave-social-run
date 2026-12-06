@@ -94,7 +94,7 @@ export function WaveSocialLinks({
             aria-label={item.label}
             title={item.label}
             className={cn(
-              "inline-flex items-center justify-center rounded-full border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex items-center justify-center rounded-full border transition-all duration-150 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               iconOnly ? "size-9" : "h-9 gap-2 px-3.5 text-xs font-semibold",
               variant === "on-dark"
                 ? "border-white/20 bg-white/10 text-white hover:border-white hover:bg-white hover:text-[var(--wave-ink)]"

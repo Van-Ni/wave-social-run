@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { EventCountdown } from "@/components/public/event-countdown";
 import { EventDetailFormPreview } from "@/components/public/event-detail-form-preview";
+import { Reveal } from "@/components/public/motion-primitives";
 import { RegistrationStatusBadge } from "@/components/shared/registration-status-badge";
 import { formatVietnamDateTime } from "@/lib/date";
 import {
@@ -119,7 +120,7 @@ export default async function EventDetailPage({
       </div>
 
       <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
-        <div className="space-y-6 lg:col-span-7">
+        <Reveal className="space-y-6 lg:col-span-7">
           <div className="space-y-4 border-b border-border pb-6">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="font-mono-tabular rounded bg-[var(--wave-tide)] px-2.5 py-1 text-xs font-bold uppercase tracking-[0.16em] text-white">
@@ -224,11 +225,11 @@ export default async function EventDetailPage({
               </ul>
             </div>
           ) : null}
-        </div>
+        </Reveal>
 
-        <div className="lg:sticky lg:top-22 lg:col-span-5">
+        <Reveal delay={0.08} className="lg:sticky lg:top-22 lg:col-span-5">
           <EventDetailFormPreview event={event} />
-        </div>
+        </Reveal>
       </div>
     </div>
   );

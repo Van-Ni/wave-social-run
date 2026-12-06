@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useLandingLocale } from "@/components/public/landing-locale-provider";
+import { WAVE_EASE } from "@/components/public/motion-primitives";
 import { cn } from "@/lib/utils";
 
 interface CountdownParts {
@@ -99,9 +101,17 @@ export function EventCountdown({
         aria-label={activeLabel}
         className="grid grid-cols-4 gap-2 sm:gap-2.5"
       >
-        {blocks.map((block) => (
-          <div
+        {blocks.map((block, index) => (
+          <motion.div
             key={block.key}
+            initial={{ opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{
+              duration: 0.42,
+              delay: index * 0.06,
+              ease: WAVE_EASE,
+            }}
             className={cn(
               "rounded-md border px-2 py-2.5 text-center sm:px-3 sm:py-3",
               onDark
@@ -109,9 +119,20 @@ export function EventCountdown({
                 : "border-border bg-muted/60 text-foreground",
             )}
           >
-            <p className="font-mono-tabular text-2xl font-bold leading-none tracking-tight sm:text-3xl">
-              {block.value}
-            </p>
+            <div className="relative h-7 overflow-hidden sm:h-9">
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.p
+                  key={block.value}
+                  initial={{ y: -12, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: 12, opacity: 0 }}
+                  transition={{ duration: 0.2, ease: WAVE_EASE }}
+                  className="font-mono-tabular text-2xl font-bold leading-7 tracking-tight sm:text-3xl sm:leading-9"
+                >
+                  {block.value}
+                </motion.p>
+              </AnimatePresence>
+            </div>
             <p
               className={cn(
                 "mt-1.5 text-[10px] font-semibold uppercase tracking-widest sm:text-[11px]",
@@ -120,7 +141,7 @@ export function EventCountdown({
             >
               {block.unit}
             </p>
-          </div>
+          </motion.div>
         ))}
       </div>
     </div>

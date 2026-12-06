@@ -22,8 +22,8 @@ export function StatCard({
   return (
     <Card
       className={cn(
-        "gap-0 border py-0 shadow-none",
-        accent && "border-[var(--wave-tide-border)] bg-[var(--wave-tide-soft)]/50",
+        "gap-0 border py-0 shadow-none transition-colors duration-200 hover:border-foreground/25",
+        accent && "border-[var(--wave-tide-border)] bg-[var(--wave-tide-soft)]/50 hover:border-primary/40",
         className,
       )}
     >

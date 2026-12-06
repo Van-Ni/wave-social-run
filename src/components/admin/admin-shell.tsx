@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   CalendarDays,
   ChevronRight,
@@ -19,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { signOut } from "next-auth/react";
+import { WAVE_EASE } from "@/components/public/motion-primitives";
 import { WaveLogo } from "@/components/shared/wave-logo";
 import { Button } from "@/components/ui/button";
 import {
@@ -240,60 +242,72 @@ export function AdminShell({
       </aside>
 
       {/* Mobile / Tablet Sidebar Drawer */}
-      {mobileOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex lg:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Menu quản trị"
-        >
+      <AnimatePresence>
+        {mobileOpen ? (
           <div
-            className="fixed inset-0 bg-black/45"
-            onClick={() => setMobileOpen(false)}
-          />
-          <div className="relative z-10 flex w-64 max-w-[80vw] flex-col border-r border-border bg-background">
-            <div className="flex h-16 items-center justify-between border-b border-border px-4">
-              <Link
-                href="/admin"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-2.5"
-              >
-                <WaveLogo variant="tile" size="sm" />
-                <div>
-                  <p className="font-display text-sm font-bold uppercase tracking-wider">
-                    WAVE Hub
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Admin Console
-                  </p>
-                </div>
-              </Link>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setMobileOpen(false)}
-                aria-label="Đóng menu"
-              >
-                <X className="size-4" />
-              </Button>
-            </div>
-            <div className="flex-1">
-              {renderNavItems(false, () => setMobileOpen(false))}
-            </div>
-            <div className="border-t border-border p-3">
-              <Link
-                href="/"
-                onClick={() => setMobileOpen(false)}
-                className="flex min-h-10 items-center justify-between rounded-md border border-border px-3 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                <span>Xem Runner Portal</span>
-                <ExternalLink className="size-3.5" />
-              </Link>
-            </div>
+            className="fixed inset-0 z-50 flex lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu quản trị"
+          >
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 bg-black/45"
+              onClick={() => setMobileOpen(false)}
+            />
+            <motion.div
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ duration: 0.26, ease: WAVE_EASE }}
+              className="relative z-10 flex w-64 max-w-[80vw] flex-col border-r border-border bg-background"
+            >
+              <div className="flex h-16 items-center justify-between border-b border-border px-4">
+                <Link
+                  href="/admin"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-2.5"
+                >
+                  <WaveLogo variant="tile" size="sm" />
+                  <div>
+                    <p className="font-display text-sm font-bold uppercase tracking-wider">
+                      WAVE Hub
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Admin Console
+                    </p>
+                  </div>
+                </Link>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => setMobileOpen(false)}
+                  aria-label="Đóng menu"
+                >
+                  <X className="size-4" />
+                </Button>
+              </div>
+              <div className="flex-1">
+                {renderNavItems(false, () => setMobileOpen(false))}
+              </div>
+              <div className="border-t border-border p-3">
+                <Link
+                  href="/"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex min-h-10 items-center justify-between rounded-md border border-border px-3 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <span>Xem Runner Portal</span>
+                  <ExternalLink className="size-3.5" />
+                </Link>
+              </div>
+            </motion.div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </AnimatePresence>
 
       {/* Main Content Wrapper */}
       <div className="flex min-w-0 flex-1 flex-col">
@@ -407,7 +421,14 @@ export function AdminShell({
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6">
-          {children}
+          <motion.div
+            key={pathname}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, ease: WAVE_EASE }}
+          >
+            {children}
+          </motion.div>
         </main>
       </div>
     </div>

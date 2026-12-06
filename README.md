@@ -1,7 +1,7 @@
 # WAVE Hub — WAVE Social Run Management System
 
 > **Version:** 1.0 (MVP)  
-> **Status:** Phase 3 — Basic Admin Authentication (Completed)  
+> **Status:** Phase 4 — Event Management (Completed)  
 > **Source of Truth:** [`todo.md`](./todo.md)
 
 WAVE Hub là nền tảng web chính thức của cộng đồng chạy bộ **WAVE**, được xây dựng để quản lý các sự kiện **Social Run** hàng tháng và thay thế hoàn toàn quy trình đăng ký thủ công bằng Google Form.

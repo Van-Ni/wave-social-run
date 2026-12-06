@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion } from "framer-motion";
 import { FileSliders, LayoutList, Users } from "lucide-react";
+import { WAVE_EASE } from "@/components/public/motion-primitives";
 import { cn } from "@/lib/utils";
 
 export function AdminEventTabs({ eventId }: { eventId: string }) {
@@ -11,8 +13,18 @@ export function AdminEventTabs({ eventId }: { eventId: string }) {
 
   const tabs = [
     { href: base, label: "Overview", icon: LayoutList, exact: true },
-    { href: `${base}/form`, label: "Registration Form", icon: FileSliders, exact: false },
-    { href: `${base}/registrations`, label: "Runners", icon: Users, exact: false },
+    {
+      href: `${base}/form`,
+      label: "Registration Form",
+      icon: FileSliders,
+      exact: false,
+    },
+    {
+      href: `${base}/registrations`,
+      label: "Runners",
+      icon: Users,
+      exact: false,
+    },
   ] as const;
 
   return (
@@ -32,18 +44,24 @@ export function AdminEventTabs({ eventId }: { eventId: string }) {
             href={tab.href}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors",
+              "relative inline-flex shrink-0 items-center gap-2 px-4 py-3 text-sm font-semibold transition-colors",
               isActive
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground",
+                ? "text-primary"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             <Icon className="size-4" aria-hidden="true" />
             {tab.label}
+            {isActive ? (
+              <motion.span
+                layoutId="admin-event-tab-indicator"
+                transition={{ duration: 0.25, ease: WAVE_EASE }}
+                className="absolute inset-x-0 bottom-0 h-0.5 bg-primary"
+              />
+            ) : null}
           </Link>
         );
       })}
     </nav>
   );
 }
-

@@ -1,8 +1,14 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { Reveal } from "@/components/public/motion-primitives";
 import { WaveLogo } from "@/components/shared/wave-logo";
-import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+} from "@/components/ui/card";
 
 interface AdminAuthShellProps {
   title: string;
@@ -19,7 +25,7 @@ export function AdminAuthShell({
 }: AdminAuthShellProps) {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-[var(--wave-surface)] px-4 py-12">
-      <div className="w-full max-w-md space-y-6">
+      <Reveal className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center">
           <Link href="/" aria-label="WAVE Hub Trang chủ">
             <WaveLogo variant="tile" size="lg" priority />
@@ -54,8 +60,7 @@ export function AdminAuthShell({
             Quay lại trang công khai WAVE
           </Link>
         </div>
-      </div>
+      </Reveal>
     </main>
   );
 }
-
