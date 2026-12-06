@@ -281,6 +281,81 @@ export interface MockSocialRunHighlight {
   theme: "tide" | "ink" | "cobalt" | "slate";
 }
 
+export interface SocialRunGalleryFrame {
+  id: string;
+  edition: string;
+  captionVi: string;
+  captionEn: string;
+  location: string;
+  /** Optional static path inside `/public/images/...` — update anytime with real run photos */
+  imageSrc?: string;
+  imageAlt: string;
+  theme: "tide" | "ink" | "cobalt" | "slate";
+}
+
+/**
+ * Rolling photo frames for the WAVE Social Run Highlights strip.
+ * To update with real photos later, drop images into `public/images/social-runs/`
+ * and set `imageSrc: "/images/social-runs/<filename>.jpg"`.
+ */
+export const SOCIAL_RUN_GALLERY_FRAMES: SocialRunGalleryFrame[] = [
+  {
+    id: "gallery-01",
+    edition: "ONUS · 5KM",
+    captionVi: "WAVE x ONUS Private Fitness — Đà Nẵng",
+    captionEn: "WAVE x ONUS Private Fitness — Da Nang",
+    location: "9 Đảo Xanh 3, Hòa Cường",
+    imageSrc: "/images/wave-hero-banner.jpg",
+    imageAlt: "Cộng đồng WAVE Social Run tại ONUS Private Fitness Đà Nẵng",
+    theme: "tide",
+  },
+  {
+    id: "gallery-02",
+    edition: "NOV · DAWN",
+    captionVi: "Bình minh Cầu Rồng · Bờ Đông sông Hàn",
+    captionEn: "Dragon Bridge Sunrise · Han River",
+    location: "Trần Hưng Đạo, Sơn Trà",
+    imageAlt: "Khoảnh khắc chạy bình minh Cầu Rồng cùng WAVE",
+    theme: "ink",
+  },
+  {
+    id: "gallery-03",
+    edition: "OCT · COAST",
+    captionVi: "My Khe Coastal Flow · Party Pace",
+    captionEn: "My Khe Coastal Flow · Party Pace",
+    location: "Biển Mỹ Khê, Đà Nẵng",
+    imageAlt: "Nhóm chạy biển Mỹ Khê WAVE Social Run",
+    theme: "cobalt",
+  },
+  {
+    id: "gallery-04",
+    edition: "SEP · NIGHT",
+    captionVi: "Han River Night Flow · Công viên APEC",
+    captionEn: "Han River Night Flow · APEC Park",
+    location: "Bạch Đằng, Hải Châu",
+    imageAlt: "Buổi chạy tối WAVE Night Flow bên sông Hàn",
+    theme: "slate",
+  },
+  {
+    id: "gallery-05",
+    edition: "AUG · HYBRID",
+    captionVi: "Khởi động Mobility & Hybrid Morning",
+    captionEn: "Mobility Warm-up & Hybrid Morning",
+    location: "Khu Đảo Xanh, Đà Nẵng",
+    imageAlt: "Khởi động cùng đội ngũ WAVE Hybrid Training Danang",
+    theme: "tide",
+  },
+  {
+    id: "gallery-06",
+    edition: "COMMUNITY",
+    captionVi: "Post-run Coffee & Kết nối cộng đồng",
+    captionEn: "Post-run Coffee & Community Hangout",
+    location: "Đà Nẵng · @wave.justwave",
+    imageAlt: "Giao lưu cà phê sau buổi chạy WAVE Social Run",
+    theme: "ink",
+  },
+];
+
 export const MOCK_SOCIAL_RUN_HIGHLIGHTS: MockSocialRunHighlight[] = [
   {
     id: "run-highlight-dragon",

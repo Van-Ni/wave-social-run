@@ -14,10 +14,16 @@ async function main(): Promise<void> {
 
   if (!process.env.DATABASE_URL) {
     console.error(
-      "DATABASE_URL is not configured. Create a .env file from .env.example and set your Render PostgreSQL External Database URL.",
+      "DATABASE_URL is not configured. Create a .env file from .env.example and set your Neon PostgreSQL Pooled connection URL.",
     );
     process.exitCode = 1;
     return;
+  }
+
+  if (!process.env.DIRECT_URL) {
+    console.warn(
+      "Warning: DIRECT_URL is not set in .env. Set your Neon Direct (unpooled) connection URL before running Prisma migrations.",
+    );
   }
 
   try {
@@ -30,7 +36,7 @@ async function main(): Promise<void> {
       ORDER BY table_name ASC
     `;
 
-    console.log("Database connection succeeded.");
+    console.log("Database connection succeeded (PostgreSQL).");
     console.log(
       `Detected WAVE tables (${tables.length}/3): ${
         tables.map((t) => t.table_name).join(", ") || "none (run migration first)"
@@ -38,7 +44,7 @@ async function main(): Promise<void> {
     );
   } catch {
     console.error(
-      "Database connection failed. Verify DATABASE_URL, SSL mode (?sslmode=require), and network access to Render PostgreSQL.",
+      "Database connection failed. Verify DATABASE_URL, SSL mode (?sslmode=require), and network access to Neon PostgreSQL.",
     );
     process.exitCode = 1;
   } finally {

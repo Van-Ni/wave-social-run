@@ -7,6 +7,7 @@ import { Reveal } from "@/components/public/motion-primitives";
 import { Button } from "@/components/ui/button";
 import { formatVietnamDateTime } from "@/lib/date";
 import type { MockEvent } from "@/lib/mock-data";
+import { smoothScrollToSection } from "@/lib/smooth-scroll";
 
 export function HomepageCountdownSection({
   featuredEvent,
@@ -81,7 +82,14 @@ export function HomepageCountdownSection({
 
           <div className="mt-8">
             <Button asChild variant="foam" size="lg">
-              <a href="#register-now">
+              <a
+                href="#register-now"
+                onClick={(event) => {
+                  if (smoothScrollToSection("register-now")) {
+                    event.preventDefault();
+                  }
+                }}
+              >
                 {copy.countdown.cta}
                 <ArrowDown className="size-4" />
               </a>

@@ -32,15 +32,18 @@ describe("Phase 1 Foundation Utilities", () => {
   });
 
   describe("server environment validation", () => {
-    it("accepts valid PostgreSQL URL, AUTH_SECRET, and ADMIN_SIGNUP_CODE", () => {
+    it("accepts valid Neon PostgreSQL URLs, AUTH_SECRET, and ADMIN_SIGNUP_CODE", () => {
       const env = parseServerEnv({
         DATABASE_URL:
-          "postgresql://user:pass@dpg-example.singapore-postgres.render.com/wave_hub?sslmode=require",
+          "postgresql://user:pass@ep-example-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require",
+        DIRECT_URL:
+          "postgresql://user:pass@ep-example.ap-southeast-1.aws.neon.tech/neondb?sslmode=require",
         AUTH_SECRET: "a".repeat(32),
         ADMIN_SIGNUP_CODE: "WAVE2026",
       });
 
       expect(env.DATABASE_URL).toContain("postgresql://");
+      expect(env.DIRECT_URL).toContain("postgresql://");
       expect(env.AUTH_SECRET).toHaveLength(32);
       expect(env.ADMIN_SIGNUP_CODE).toBe("WAVE2026");
     });
@@ -49,11 +52,12 @@ describe("Phase 1 Foundation Utilities", () => {
       expect(() =>
         parseServerEnv({
           DATABASE_URL: "mysql://user:secret-password@localhost/db",
+          DIRECT_URL: "http://not-postgres.local/db",
           AUTH_SECRET: "short",
           ADMIN_SIGNUP_CODE: "",
         }),
       ).toThrow(
-        /Invalid or missing server environment variables: DATABASE_URL, AUTH_SECRET, ADMIN_SIGNUP_CODE/,
+        /Invalid or missing server environment variables: DATABASE_URL, DIRECT_URL, AUTH_SECRET, ADMIN_SIGNUP_CODE/,
       );
     });
   });

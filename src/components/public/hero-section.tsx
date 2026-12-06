@@ -13,6 +13,7 @@ import { useLandingLocale } from "@/components/public/landing-locale-provider";
 import { WAVE_EASE } from "@/components/public/motion-primitives";
 import { WaveLogo } from "@/components/shared/wave-logo";
 import { Button } from "@/components/ui/button";
+import { smoothScrollToSection } from "@/lib/smooth-scroll";
 import { WAVE_BRAND } from "@/lib/wave-brand";
 
 const SLOGAN_LINES = ["We Flow.", "We Connect.", "We WAVE."] as const;
@@ -290,7 +291,14 @@ export function HeroSection() {
                 size="lg"
                 className="group relative w-full overflow-hidden shadow-lg shadow-[#0036FF]/35 sm:w-auto"
               >
-                <a href="#register-now">
+                <a
+                  href="#register-now"
+                  onClick={(event) => {
+                    if (smoothScrollToSection("register-now")) {
+                      event.preventDefault();
+                    }
+                  }}
+                >
                   <span
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-[320%]"
@@ -326,7 +334,16 @@ export function HeroSection() {
                 size="lg"
                 className="w-full border-white/40 bg-black/25 text-white backdrop-blur-xs hover:border-white/70 hover:bg-white/15 hover:text-white sm:w-auto"
               >
-                <a href="#social-runs">{copy.hero.secondaryCta}</a>
+                <a
+                  href="#social-runs"
+                  onClick={(event) => {
+                    if (smoothScrollToSection("social-runs")) {
+                      event.preventDefault();
+                    }
+                  }}
+                >
+                  {copy.hero.secondaryCta}
+                </a>
               </Button>
             </motion.div>
           </motion.div>

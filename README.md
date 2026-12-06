@@ -44,7 +44,7 @@ Các hạng mục sau **không** triển khai trong v1.0:
 | UI Components        | shadcn/ui              |
 | Animation (Optional) | Framer Motion          |
 | Backend              | Next.js Route Handlers |
-| Database             | PostgreSQL (Render)    |
+| Database             | PostgreSQL (Neon)      |
 | ORM                  | Prisma                 |
 | Authentication       | Auth.js (Credentials)  |
 | Validation           | Zod                    |
@@ -71,6 +71,7 @@ Từ Phase 1 trở đi, dự án sử dụng file `.env` (không commit lên Git
 
 ```env
 DATABASE_URL=
+DIRECT_URL=
 AUTH_SECRET=
 ADMIN_SIGNUP_CODE=
 ```
@@ -79,7 +80,7 @@ ADMIN_SIGNUP_CODE=
 
 - Không hardcode credentials trong source code.
 - Không commit file `.env` lên GitHub.
-- Không expose `DATABASE_URL`, `AUTH_SECRET`, `ADMIN_SIGNUP_CODE` ra frontend (không dùng prefix `NEXT_PUBLIC_`).
+- Không expose `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, `ADMIN_SIGNUP_CODE` ra frontend (không dùng prefix `NEXT_PUBLIC_`).
 - Mọi kết nối database chỉ thực hiện ở server-side.
 - Mọi biến môi trường mới (nếu có) bắt buộc phải khai báo trong `.env.example`.
 
@@ -92,7 +93,7 @@ Tiến độ chi tiết từng hạng mục được theo dõi trong [`todo.md`]
 | Phase | Module                       | Mô tả ngắn                                                        |
 | ----- | ---------------------------- | ----------------------------------------------------------------- |
 | 0     | Project Planning             | Khởi tạo tài liệu, phạm vi MVP, kiến trúc, DB, API, conventions   |
-| 1     | Project Setup & Database     | Khởi tạo Next.js, Tailwind, shadcn/ui, Prisma & Render PostgreSQL |
+| 1     | Project Setup & Database     | Khởi tạo Next.js, Tailwind, shadcn/ui, Prisma & Neon PostgreSQL   |
 | 2     | Design System & Layout       | Thiết lập WAVE Design System, Public Layout & Admin Layout        |
 | 3     | Basic Authentication         | Admin Register (mã nội bộ), Login, Logout, Change Password        |
 | 4     | Event Management             | CRUD sự kiện, Duplicate, Publish/Archive, kiểm soát capacity      |
@@ -100,7 +101,7 @@ Tiến độ chi tiết từng hạng mục được theo dõi trong [`todo.md`]
 | 6     | Runner Portal & Registration | Homepage, trang chi tiết sự kiện, đăng ký & transaction locking   |
 | 7     | Runner Management & Excel    | Admin Dashboard, quản lý runner, filter/search & Export Excel     |
 | 8     | Testing & Security           | Kiểm thử nghiệp vụ, concurrency, bảo mật, UI/UX & code quality    |
-| 9     | Deployment & Release         | Cấu hình Render DB, backup/restore, deploy Vercel & release v1.0  |
+| 9     | Deployment & Release         | Cấu hình Neon DB, backup/restore, deploy Vercel & release v1.0    |
 
 ---
 
@@ -110,7 +111,7 @@ Tiến độ chi tiết từng hạng mục được theo dõi trong [`todo.md`]
 
 - **Node.js `>= 20.9.0`** (khuyến nghị `22.20.0`, xem [`.nvmrc`](./.nvmrc))
 - **npm** (`>= 10`)
-- **PostgreSQL Database trên Render** (không dùng database giả lập)
+- **PostgreSQL Database trên Neon** (không dùng database giả lập)
 
 Nếu máy dùng `nvm`, chuyển sang Node 22 trước khi chạy:
 
@@ -124,23 +125,25 @@ nvm use 22.20.0
 npm install
 ```
 
-### Bước 2 — Tạo PostgreSQL Database trên Render & cấu hình `.env`
+### Bước 2 — Tạo PostgreSQL Database trên Neon & cấu hình `.env`
 
-1. Đăng nhập [Render Dashboard](https://dashboard.render.com/), chọn **New +** -> **PostgreSQL**.
-2. Đặt tên database (ví dụ `wave-hub-dev`), chọn region gần Việt Nam (ví dụ **Singapore**), chọn plan phù hợp và nhấn **Create Database**.
-3. Sau khi database chuyển sang trạng thái **Available**, vào mục **Connect** -> **External** và sao chép **External Database URL**.
-4. Tạo file `.env` từ mẫu `.env.example` (tuyệt đối **không** commit `.env`):
-   - `DATABASE_URL`: dán External Database URL từ Render và đảm bảo có tham số SSL `?sslmode=require` ở cuối (nếu chưa có).
+1. Đăng nhập [Neon Console](https://console.neon.tech/), chọn **New Project** (ví dụ `wave-hub`), chọn region gần Việt Nam (ví dụ **AWS Asia Pacific (Singapore) — `ap-southeast-1`**) và tạo database.
+2. Vào nút **Connect** trong Neon Dashboard, sao chép **2 connection strings** (chọn định dạng Prisma / Connection string):
+   - **Pooled connection** (host có `-pooler`) -> dán vào `DATABASE_URL` (dùng cho runtime / Vercel serverless).
+   - **Direct connection** (tắt tùy chọn *Connection pooling*, host không có `-pooler`) -> dán vào `DIRECT_URL` (dùng cho `prisma migrate`).
+3. Tạo file `.env` từ mẫu `.env.example` (tuyệt đối **không** commit `.env`):
+   - `DATABASE_URL`: Neon Pooled URL (đảm bảo có `?sslmode=require`).
+   - `DIRECT_URL`: Neon Direct (unpooled) URL (đảm bảo có `?sslmode=require`).
    - `AUTH_SECRET`: chuỗi bí mật ngẫu nhiên dài ít nhất 32 ký tự (có thể tạo bằng `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`).
    - `ADMIN_SIGNUP_CODE`: mã nội bộ để đăng ký tài khoản Admin (tối thiểu 6 ký tự).
 
 ### Bước 3 — Chạy Migration & Kiểm tra kết nối Database
 
 ```bash
-# Áp dụng initial migration đã chuẩn bị sẵn lên development database
+# Áp dụng toàn bộ migrations hiện có lên Neon development database
 npm run db:migrate:deploy
 
-# Kiểm tra kết nối Render PostgreSQL và xác nhận 3 bảng admins, events, registrations
+# Kiểm tra kết nối Neon PostgreSQL và xác nhận 3 bảng admins, events, registrations
 npm run db:check
 ```
 
@@ -164,7 +167,7 @@ npm run build
 | Script                      | Mô tả                                                          |
 | --------------------------- | -------------------------------------------------------------- |
 | `npm run dev`               | Khởi chạy Next.js development server (`http://localhost:3000`) |
-| `npm run build`             | Sinh Prisma Client và chạy Next.js production build            |
+| `npm run build`             | Chạy Next.js production build (`postinstall` tự sinh Prisma Client) |
 | `npm run start`             | Khởi chạy bản production build                                 |
 | `npm run lint`              | Kiểm tra ESLint toàn bộ project                                |
 | `npm run typecheck`         | Kiểm tra TypeScript strict mode (`tsc --noEmit`)               |
@@ -188,6 +191,14 @@ Hệ thống chỉ yêu cầu đăng nhập cho **Admin** (Auth.js v5 Credential
    - Đăng ký tài khoản quản trị mới tại `/admin/register` (bắt buộc nhập đúng `ADMIN_SIGNUP_CODE`, kiểm tra constant-time tại backend).
    - Đăng nhập tại `/admin/login` (có giới hạn cơ bản 5 lần sai / 15 phút cho từng cặp IP + email trong tiến trình serverless).
    - Đổi mật khẩu tại `/admin/settings/password`: hệ thống tăng `admins.session_version`, vô hiệu hóa toàn bộ session cũ trên mọi thiết bị và yêu cầu đăng nhập lại.
+
+### Dynamic Form Builder (Phase 5)
+
+- **Route Admin:** `/admin/events/[id]/form` (tích hợp tab `Registration Form` trong Event Detail).
+- **APIs:** `GET /api/admin/events/[id]/form` và `PUT /api/admin/events/[id]/form` (bắt buộc `requireAdminApi()`, `Cache-Control: no-store`, khóa dòng sự kiện `FOR UPDATE`, kiểm tra `expectedRevision` chống ghi đè đồng thời).
+- **Hỗ trợ 9 loại câu hỏi:** `text`, `textarea`, `email`, `phone`, `number`, `radio`, `select`, `checkbox`, `date` (lưu `JSONB` trong `events.form_schema` với stable UUID, tối đa 30 custom fields và 30 options/câu hỏi).
+- **System Fields:** `full_name` và `email` luôn có sẵn, bắt buộc nhập, không thể xóa hoặc đổi loại; luôn lưu ở cột riêng của bảng `registrations` và không nhân bản trong `answers`.
+- **Component dùng chung:** `DynamicFormRenderer` (`src/components/forms/dynamic-form-renderer.tsx`) và `validateFormAnswers` (`src/lib/validations/form.schema.ts`) dùng chung cho cả **Admin Form Preview** và **Runner Registration Form (Phase 6)**.
 
 ---
 

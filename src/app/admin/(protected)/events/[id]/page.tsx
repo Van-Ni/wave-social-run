@@ -28,6 +28,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireAdminPage } from "@/lib/auth";
 import { formatVietnamDateTime } from "@/lib/date";
 import { AppError } from "@/lib/errors";
+import { countCustomFields } from "@/lib/form-schema";
 import { getAdminEventById } from "@/services/event.service";
 
 export const metadata: Metadata = {
@@ -219,7 +220,8 @@ export default async function AdminEventDetailPage({
               <Button asChild variant="outline" size="sm">
                 <Link href={`/admin/events/${event.id}/form`}>
                   <FileSliders className="size-4" />
-                  Registration Form (Phase 5)
+                  Thiết kế Form đăng ký ({countCustomFields(event.formSchema)}{" "}
+                  câu hỏi tùy chỉnh)
                 </Link>
               </Button>
               <Button asChild variant="outline" size="sm">

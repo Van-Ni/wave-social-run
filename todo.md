@@ -33,7 +33,7 @@ Mục tiêu của dự án là xây dựng website riêng mang thương hiệu W
 | UI Components        | shadcn/ui              |
 | Animation (Optional) | Framer Motion          |
 | Backend              | Next.js Route Handlers |
-| Database             | PostgreSQL - Render    |
+| Database             | PostgreSQL - Neon      |
 | ORM                  | Prisma                 |
 | Authentication       | Auth.js Credentials    |
 | Validation           | Zod                    |
@@ -118,8 +118,8 @@ Status: Completed
 
 ### Database Setup
 
-- [x] Tạo PostgreSQL Database trên Render.
-- [x] Lấy External Database URL.
+- [x] Tạo PostgreSQL Database trên Neon (chuyển từ Render sang Neon).
+- [x] Cấu hình Pooled (`DATABASE_URL`) và Direct (`DIRECT_URL`) connection strings.
 - [x] Cài đặt Prisma ORM.
 - [x] Cấu hình Prisma.
 - [x] Tạo Prisma Client.
@@ -138,7 +138,7 @@ Status: Completed
 
 - [x] Tạo .env.
 - [x] Tạo .env.example.
-- [x] Cấu hình DATABASE_URL.
+- [x] Cấu hình DATABASE_URL và DIRECT_URL.
 - [x] Cấu hình AUTH_SECRET.
 - [x] Cấu hình ADMIN_SIGNUP_CODE.
 - [x] Đảm bảo không commit credentials lên GitHub.
@@ -146,7 +146,7 @@ Status: Completed
 ### Acceptance Criteria
 
 - Project chạy được trên localhost.
-- Kết nối thành công Render PostgreSQL.
+- Kết nối thành công Neon PostgreSQL.
 - Prisma hoạt động bình thường.
 - Không có lỗi TypeScript.
 - Build thành công.
@@ -405,73 +405,73 @@ Status: Completed
 
 ## Phase 5 — Dynamic Form Builder
 
-Status: Not Started
+Status: Completed
 
 ### Supported Field Types
 
-- [ ] Short Text.
-- [ ] Long Text.
-- [ ] Email.
-- [ ] Phone.
-- [ ] Number.
-- [ ] Radio.
-- [ ] Dropdown.
-- [ ] Checkbox.
-- [ ] Date.
+- [x] Short Text.
+- [x] Long Text.
+- [x] Email.
+- [x] Phone.
+- [x] Number.
+- [x] Radio.
+- [x] Dropdown.
+- [x] Checkbox.
+- [x] Date.
 
 ### Field Configuration
 
-- [ ] Field ID.
-- [ ] Field Label.
-- [ ] Field Type.
-- [ ] Placeholder.
-- [ ] Description.
-- [ ] Required.
-- [ ] Options.
-- [ ] Validation Rules.
-- [ ] Display Order.
+- [x] Field ID.
+- [x] Field Label.
+- [x] Field Type.
+- [x] Placeholder.
+- [x] Description.
+- [x] Required.
+- [x] Options.
+- [x] Validation Rules.
+- [x] Display Order.
 
 ### Form Builder Features
 
-- [ ] Tạo giao diện Form Builder.
-- [ ] Thêm câu hỏi mới.
-- [ ] Chỉnh sửa câu hỏi.
-- [ ] Xóa câu hỏi chưa có dữ liệu.
-- [ ] Thay đổi thứ tự câu hỏi.
-- [ ] Cấu hình required/optional.
-- [ ] Thêm option.
-- [ ] Chỉnh sửa option.
-- [ ] Xóa option chưa được sử dụng.
-- [ ] Preview Form.
-- [ ] Save Form.
-- [ ] Reload Form.
+- [x] Tạo giao diện Form Builder.
+- [x] Thêm câu hỏi mới.
+- [x] Chỉnh sửa câu hỏi.
+- [x] Xóa câu hỏi chưa có dữ liệu.
+- [x] Thay đổi thứ tự câu hỏi.
+- [x] Cấu hình required/optional.
+- [x] Thêm option.
+- [x] Chỉnh sửa option.
+- [x] Xóa option chưa được sử dụng.
+- [x] Preview Form.
+- [x] Save Form.
+- [x] Reload Form.
 
 ### System Fields
 
-- [ ] Họ và tên.
-- [ ] Email.
-- [ ] Không cho xóa system fields.
-- [ ] System fields luôn bắt buộc nhập.
+- [x] Họ và tên.
+- [x] Email.
+- [x] Không cho xóa system fields.
+- [x] System fields luôn bắt buộc nhập.
 
 ### Form Data
 
-- [ ] Lưu form schema bằng JSONB.
-- [ ] Sử dụng stable field ID.
-- [ ] Không sử dụng label làm key.
-- [ ] Validate form schema ở server.
-- [ ] Bảo toàn dữ liệu câu trả lời cũ.
-- [ ] Không cho xóa field đã có câu trả lời.
-- [ ] Không cho thay đổi field type khi đã có dữ liệu.
-- [ ] Khóa thay đổi cấu trúc có thể làm sai lệch dữ liệu cũ.
+- [x] Lưu form schema bằng JSONB.
+- [x] Sử dụng stable field ID.
+- [x] Không sử dụng label làm key.
+- [x] Validate form schema ở server.
+- [x] Bảo toàn dữ liệu câu trả lời cũ.
+- [x] Không cho xóa field đã có câu trả lời.
+- [x] Không cho thay đổi field type khi đã có dữ liệu.
+- [x] Khóa thay đổi cấu trúc có thể làm sai lệch dữ liệu cũ.
 
 ### Dynamic Form Renderer
 
-- [ ] Tạo DynamicFormRenderer component.
-- [ ] Render field theo field type.
-- [ ] Render required fields.
-- [ ] Render field options.
-- [ ] Render validation errors.
-- [ ] Sử dụng chung cho Admin Preview và Runner Form.
+- [x] Tạo DynamicFormRenderer component.
+- [x] Render field theo field type.
+- [x] Render required fields.
+- [x] Render field options.
+- [x] Render validation errors.
+- [x] Sử dụng chung cho Admin Preview và Runner Form.
 
 ### Acceptance Criteria
 
@@ -822,7 +822,7 @@ Status: Not Started
 - [ ] Kiểm tra .gitignore.
 - [ ] Kiểm tra không có credentials trong source code.
 
-### Render PostgreSQL
+### Neon PostgreSQL
 
 - [ ] Tạo production database.
 - [ ] Kiểm tra database plan.
@@ -840,7 +840,7 @@ Status: Not Started
 - [ ] Tạo Vercel project.
 - [ ] Kết nối GitHub repository.
 - [ ] Cấu hình environment variables.
-- [ ] Cấu hình DATABASE_URL.
+- [ ] Cấu hình DATABASE_URL và DIRECT_URL.
 - [ ] Cấu hình AUTH_SECRET.
 - [ ] Cấu hình ADMIN_SIGNUP_CODE.
 - [ ] Kiểm tra production build.
@@ -880,7 +880,7 @@ Status: Not Started
 ### Acceptance Criteria
 
 - Website hoạt động trên Vercel.
-- Database hoạt động trên Render.
+- Database hoạt động trên Neon.
 - Admin quản lý được toàn bộ sự kiện.
 - Runner đăng ký được từ public link.
 - Admin export Excel thành công.
@@ -1010,6 +1010,7 @@ remaining_slots = capacity - confirmed_registrations
 ## .env.example
 
 DATABASE_URL=
+DIRECT_URL=
 AUTH_SECRET=
 ADMIN_SIGNUP_CODE=
 
@@ -1017,7 +1018,7 @@ ADMIN_SIGNUP_CODE=
 
 - Không hardcode credentials.
 - Không commit file .env.
-- Không expose DATABASE_URL ra frontend.
+- Không expose DATABASE_URL và DIRECT_URL ra frontend.
 - Không expose AUTH_SECRET ra frontend.
 - Không expose ADMIN_SIGNUP_CODE ra frontend.
 - Chỉ kết nối database từ server-side.
@@ -1163,7 +1164,7 @@ Không tự động triển khai phase tiếp theo.
 | 2     | Design System & Layout       | Completed   |
 | 3     | Basic Authentication         | Completed   |
 | 4     | Event Management             | Completed   |
-| 5     | Dynamic Form Builder         | Not Started |
+| 5     | Dynamic Form Builder         | Completed   |
 | 6     | Runner Portal & Registration | Not Started |
 | 7     | Runner Management & Excel    | Not Started |
 | 8     | Testing & Security           | Not Started |

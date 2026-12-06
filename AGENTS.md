@@ -41,7 +41,7 @@ Nếu có xung đột về yêu cầu nghiệp vụ hoặc phạm vi, **`todo.md
 - **Framework:** Next.js App Router + Route Handlers (full-stack monolith)
 - **Language:** TypeScript (strict mode)
 - **Styling & UI:** Tailwind CSS + shadcn/ui (+ Framer Motion chỉ khi thật sự cần thiết và giữ tối giản)
-- **Database & ORM:** PostgreSQL (Render) + Prisma ORM
+- **Database & ORM:** PostgreSQL (Neon) + Prisma ORM (`DATABASE_URL` pooled + `DIRECT_URL` direct)
 - **Auth:** Auth.js (Credentials Provider) + bcrypt (`bcryptjs`) hoặc Argon2id
 - **Validation:** Zod
 - **Excel Export:** ExcelJS

@@ -90,7 +90,7 @@ Thứ tự ưu tiên xác định `registration_availability` cho sự kiện `P
 
 ### 3.1 Tổng quan kiến trúc Monolith tối giản
 
-Ứng dụng triển khai dưới dạng **Single Next.js App Router Application** deploy trên Vercel, kết nối trực tiếp từ server-side tới **Render PostgreSQL** thông qua **Prisma ORM**. Không tách backend riêng, không thêm message queue hay cache server bên ngoài.
+Ứng dụng triển khai dưới dạng **Single Next.js App Router Application** deploy trên Vercel, kết nối trực tiếp từ server-side tới **Neon PostgreSQL** thông qua **Prisma ORM** (`DATABASE_URL` pooled cho runtime, `DIRECT_URL` direct cho migrations). Không tách backend riêng, không thêm message queue hay cache server bên ngoài.
 
 ```mermaid
 flowchart TD
@@ -111,7 +111,7 @@ flowchart TD
     Excel --> Services
 
     Services --> Prisma["Prisma Client (src/lib/db.ts)"]
-    Prisma --> Postgres[("Render PostgreSQL (JSONB + Row Locking)")]
+    Prisma --> Postgres[("Neon PostgreSQL (JSONB + Row Locking)")]
 ```
 
 ### 3.2 Trách nhiệm từng lớp
@@ -281,53 +281,37 @@ erDiagram
 
 ### 4.4 Cấu trúc JSONB cho `form_schema` và `answers`
 
-#### System Fields vs Dynamic Fields
+#### System Fields vs Custom Fields
 
-- **System Fields cố định:** `full_name` (Họ và tên) và `email` (Email). Luôn hiển thị ở đầu form trong cả Admin Form Builder (khóa không cho xóa/đổi loại/bỏ bắt buộc) và `DynamicFormRenderer`. Lưu ở cột riêng trong `registrations`, **không lưu lại** trong `events.form_schema` và **không nhân bản** trong `registrations.answers`.
-- **Dynamic Fields trong `events.form_schema`:** Mảng các field được sắp xếp theo `order`.
+- **System Fields mặc định:** `full_name` (Họ và tên, `type: "text"`, `isSystem: true`, `required: true`) và `email` (Email, `type: "email"`, `isSystem: true`, `required: true`). Được khởi tạo sẵn trong `events.form_schema` khi tạo sự kiện để Admin có thể tùy biến tiêu đề/mô tả/placeholder và thay đổi thứ tự hiển thị, nhưng luôn bị khóa xóa, khóa đổi loại và khóa bỏ bắt buộc. Khi runner gửi đăng ký, `full_name` và `email` luôn lưu ở cột riêng của bảng `registrations` (`full_name`, `email`, `normalized_email`) và **tuyệt đối không nhân bản** trong `registrations.answers`.
+- **Cấu trúc chuẩn trong `events.form_schema` (Phase 5):** Object `{ version: 1, fields: FormField[] }` với tối đa 30 custom fields (tối đa 30 options mỗi câu hỏi lựa chọn). Các sự kiện legacy Phase 4 có mảng `[]` hoặc mảng field cũ được chuẩn hóa an toàn bởi `normalizeStoredFormSchema()` mà không làm mất dữ liệu.
 
 ```ts
-export type DynamicFieldType =
-  | "short_text"
-  | "long_text"
-  | "email"
-  | "phone"
-  | "number"
-  | "radio"
-  | "dropdown"
-  | "checkbox"
-  | "date";
+export type FormFieldType =
+  | "text"      // Short Text
+  | "textarea"  // Long Text
+  | "email"     // Email
+  | "phone"     // Phone (luôn lưu dạng string giữ số 0 đầu)
+  | "number"    // Number
+  | "radio"     // Single Choice
+  | "select"    // Dropdown
+  | "checkbox"  // Multiple Choice
+  | "date";     // Date (YYYY-MM-DD)
 
-export interface DynamicFieldOption {
-  id: string; // Stable ID (vd: "opt_5k"), không phụ thuộc label
-  label: string; // Nhãn hiển thị (có thể sửa typo mà không làm hỏng dữ liệu cũ)
+export interface FormFieldOption {
+  id: string;    // Stable UUID, không phụ thuộc label
+  label: string; // Nhãn hiển thị
 }
 
-export interface DynamicFieldValidation {
-  minLength?: number;
-  maxLength?: number;
-  min?: number;
-  max?: number;
+export interface FormSchema {
+  version: 1;
+  fields: FormField[]; // Discriminated union theo `type` (validation & options type-safe)
 }
-
-export interface DynamicFormField {
-  id: string; // Stable ID (vd: "fld_distance"), không dùng label làm key
-  label: string; // Tiêu đề câu hỏi
-  type: DynamicFieldType;
-  placeholder?: string;
-  description?: string;
-  required: boolean;
-  order: number; // Thứ tự hiển thị (0, 1, 2, ...)
-  options?: DynamicFieldOption[]; // Bắt buộc cho radio, dropdown, checkbox
-  validation?: DynamicFieldValidation;
-}
-
-export type EventFormSchema = DynamicFormField[];
 ```
 
 #### Cấu trúc `registrations.answers`
 
-Map theo `field.id`:
+Map theo stable `field.id` của các custom fields (`isSystem: false`):
 
 ```json
 {
@@ -340,21 +324,25 @@ Map theo `field.id`:
 }
 ```
 
-- `short_text`, `long_text`, `email`, `phone`, `date` -> `string` (chuỗi ngày `YYYY-MM-DD` cho `date`; giữ chuỗi gốc cho `phone` để không mất số `0` đầu).
+- `text`, `textarea`, `email`, `phone`, `date` -> `string` (chuỗi ngày `YYYY-MM-DD` cho `date`; giữ chuỗi gốc cho `phone` để không mất số `0` đầu).
 - `number` -> `number`.
-- `radio`, `dropdown` -> `string` (lưu `option.id`).
+- `radio`, `select` -> `string` (lưu `option.id`).
 - `checkbox` -> `string[]` (mảng `option.id`).
-- Trường optional không điền -> lược bỏ khỏi object hoặc `null`.
+- Trường optional không điền -> lược bỏ khỏi object; unknown keys và system keys (`full_name`, `email`) bị từ chối trong `answers`.
 
-#### Quy tắc bảo toàn dữ liệu khi sửa Form Schema
+#### Quy tắc bảo toàn dữ liệu & Concurrency khi sửa Form Schema
 
 Khi Admin gọi `PUT /api/admin/events/[id]/form`:
 
-1. Hệ thống lock event và quét các `fieldId` và `optionId` đã xuất hiện trong `registrations.answers` của sự kiện đó.
-2. **Cấm xóa** bất kỳ `field.id` nào đã có ít nhất 1 câu trả lời.
-3. **Cấm đổi `field.type`** của bất kỳ `field.id` nào đã có câu trả lời.
-4. **Cấm xóa `option.id`** đã được chọn trong bất kỳ câu trả lời nào.
-5. **Được phép** đổi `label`, `placeholder`, `description`, `order`, `required`, thêm field mới, thêm option mới, hoặc sửa `label` của option hiện có.
+1. Hệ thống khóa dòng sự kiện bằng `withEventLock` (`SELECT id FROM events WHERE id = $1::uuid FOR UPDATE`) và đối chiếu `expectedRevision` với `events.updated_at` (trả `409 FORM_VERSION_CONFLICT` nếu có phiên làm việc khác vừa cập nhật trước đó).
+2. Hệ thống đếm `registrations` và dùng truy vấn JSONB aggregation trực tiếp trên PostgreSQL (không load toàn bộ rows về ứng dụng) để xác định `answeredCountsByField` và `usedOptionIdsByField`.
+3. Khi `totalRegistrations > 0`:
+   - **Cấm xóa** bất kỳ `field.id` nào đã có câu trả lời.
+   - **Cấm đổi `field.type`** của bất kỳ field hiện có nào.
+   - **Cấm đổi nội dung (`label`)** của câu hỏi đã có câu trả lời hoặc option đã được chọn.
+   - **Cấm xóa `option.id`** đã được chọn trong bất kỳ câu trả lời nào.
+   - **Cấm chuyển optional -> required** nếu dữ liệu đăng ký cũ chưa có đủ câu trả lời, và **cấm thêm câu hỏi mới ở chế độ required**.
+   - **Được phép** thay đổi thứ tự (`order`), sửa `description`/`placeholder`, thêm câu hỏi mới ở chế độ optional, thêm option mới, hoặc xóa field/option chưa có dữ liệu.
 
 ---
 
@@ -385,7 +373,7 @@ type ApiError = {
 ```
 
 Các mã lỗi chuẩn chính:
-`UNAUTHORIZED` (401), `FORBIDDEN` (403), `NOT_FOUND` (404), `EVENT_NOT_FOUND` (404), `VALIDATION_ERROR` (400/422), `INVALID_SIGNUP_CODE` (403), `DUPLICATE_EMAIL` (409), `DUPLICATE_SLUG` (409), `DUPLICATE_REGISTRATION` (409), `CAPACITY_CONFLICT` (409), `FORM_SCHEMA_CONFLICT` (409), `EVENT_HAS_REGISTRATIONS` (409), `REGISTRATION_NOT_OPEN` (409), `REGISTRATION_CLOSED` (409), `SOLD_OUT` (409), `RATE_LIMITED` (429), `INTERNAL_ERROR` (500).
+`UNAUTHORIZED` (401), `FORBIDDEN` (403), `NOT_FOUND` (404), `EVENT_NOT_FOUND` (404), `VALIDATION_ERROR` (400/422), `INVALID_FORM_SCHEMA` (400), `INVALID_SIGNUP_CODE` (403), `DUPLICATE_EMAIL` (409), `DUPLICATE_SLUG` (409), `DUPLICATE_REGISTRATION` (409), `CAPACITY_CONFLICT` (409), `FORM_SCHEMA_CONFLICT` (409), `FORM_VERSION_CONFLICT` (409), `EVENT_HAS_REGISTRATIONS` (409), `REGISTRATION_NOT_OPEN` (409), `REGISTRATION_CLOSED` (409), `SOLD_OUT` (409), `RATE_LIMITED` (429), `INTERNAL_ERROR` (500).
 
 ### 5.2 Authentication APIs (Phase 3)
 
@@ -418,8 +406,8 @@ Các mã lỗi chuẩn chính:
 | `POST`   | `/api/admin/events/[id]/archive`                               | **Có**      | Chuyển sang `ARCHIVED` và đóng đăng ký (không hard-delete dữ liệu).                                                                                                                       |
 | `POST`   | `/api/admin/events/[id]/registration/open`                     | **Có**      | Bật `registration_enabled = true` (chỉ khi `PUBLISHED`, còn suất, chưa quá hạn và `form_schema` hợp lệ).                                                                                  |
 | `POST`   | `/api/admin/events/[id]/registration/close`                    | **Có**      | Đặt `registration_enabled = false`, không ảnh hưởng registrations hiện có.                                                                                                                |
-| `GET`    | `/api/admin/events/[id]/form`                                  | Không       | Lấy `form_schema` hiện tại kèm danh sách `usedFieldIds` và `usedOptionIds` để Form Builder khóa các thao tác phá vỡ dữ liệu cũ.                                                           |
-| `PUT`    | `/api/admin/events/[id]/form`                                  | **Có**      | Validate và lưu `form_schema`, bảo toàn field/option đã có dữ liệu.                                                                                                                       |
+| `GET`    | `/api/admin/events/[id]/form`                                  | Không       | Lấy `form_schema` chuẩn hóa, `revision` (`updated_at`) và thông tin toàn vẹn dữ liệu (`totalRegistrations`, `usedFieldIds`, `answeredCountsByField`, `usedOptionIdsByField`).            |
+| `PUT`    | `/api/admin/events/[id]/form`                                  | **Có**      | Kiểm tra optimistic concurrency (`expectedRevision`), validate Zod schema, kiểm tra data integrity trên JSONB và lưu `form_schema`.                                                       |
 | `GET`    | `/api/admin/events/[id]/stats`                                 | Không       | Thống kê chi tiết theo sự kiện: tổng suất, đã đăng ký, còn lại, tiến độ, đăng ký theo ngày (`Asia/Ho_Chi_Minh`), thống kê theo từng câu hỏi phân loại (`radio`, `dropdown`, `checkbox`).  |
 | `GET`    | `/api/admin/events/[id]/registrations`                         | Không       | Danh sách runner theo event, hỗ trợ `search` (tên/email), `status`, filter dynamic answers (`answer[fieldId]=value`), `sortBy`, `sortOrder`, phân trang server-side (`page`, `pageSize`). |
 | `GET`    | `/api/admin/events/[id]/registrations/[registrationId]`        | Không       | Xem chi tiết một registration.                                                                                                                                                            |
@@ -600,7 +588,7 @@ Mỗi phase được triển khai độc lập, kiểm chứng theo Acceptance C
 | Phase       | Mục tiêu chính                   | Đầu ra trọng tâm                                                                                                                                                   | Phụ thuộc     |
 | ----------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
 | **Phase 0** | Project Planning                 | `README.md`, `AGENTS.md`, `PLAN.md`, `todo.md`, repository `wave-hub`                                                                                              | —             |
-| **Phase 1** | Project Setup & Database         | Khởi tạo Next.js + TS + Tailwind + shadcn/ui, Prisma schema 3 bảng, migration lên Render PostgreSQL dev, `.env.example`, scripts `lint`/`typecheck`/`test`/`build` | Phase 0       |
+| **Phase 1** | Project Setup & Database         | Khởi tạo Next.js + TS + Tailwind + shadcn/ui, Prisma schema 3 bảng, migration lên Neon PostgreSQL dev, `.env.example`, scripts `lint`/`typecheck`/`test`/`build`   | Phase 0       |
 | **Phase 2** | WAVE Design System & Layout      | Brand tokens, Public Layout, Admin Layout, Shared UI components, responsive mobile-first                                                                           | Phase 1       |
 | **Phase 3** | Basic Admin Authentication       | `/admin/register`, `/admin/login`, logout, `/admin/settings/password`, `session_version`, server-side `requireAdmin()`                                             | Phase 1–2     |
 | **Phase 4** | Event Management                 | CRUD event, Duplicate, Publish/Unpublish/Archive, mở/đóng đăng ký, validation capacity & registration time                                                         | Phase 3       |
@@ -608,7 +596,7 @@ Mỗi phase được triển khai độc lập, kiểm chứng theo Acceptance C
 | **Phase 6** | Runner Portal & Registration     | Homepage, `/events/[slug]`, dynamic registration, transaction `FOR UPDATE` locking, rate limiting, 7 registration states                                           | Phase 2, 4, 5 |
 | **Phase 7** | Runner Management & Export Excel | Dashboard thống kê, bảng runner động, search/filter/pagination, soft-cancel, Export `.xlsx` bằng ExcelJS                                                           | Phase 4–6     |
 | **Phase 8** | Testing & Security               | Unit/integration/concurrency tests, security review checklist, UI/UX & code quality audit                                                                          | Phase 1–7     |
-| **Phase 9** | Deployment & Release             | Production Render PostgreSQL + TLS/pooling/backup, Vercel deploy, production E2E check, Admin Guide, Release MVP v1.0                                              | Phase 8       |
+| **Phase 9** | Deployment & Release             | Production Neon PostgreSQL + TLS/pooling/backup, Vercel deploy, production E2E check, Admin Guide, Release MVP v1.0                                                | Phase 8       |
 
 ---
 
@@ -620,5 +608,5 @@ Mỗi phase được triển khai độc lập, kiểm chứng theo Acceptance C
 | **Admin sửa/xóa câu hỏi sau khi đã có runner đăng ký**               | Mất hoặc sai lệch câu trả lời cũ, vỡ bảng/Excel                         | Dùng stable `field.id` và `option.id` (không dùng label làm key); backend khóa xóa field/option và cấm đổi `field.type` khi đã có dữ liệu.                         |
 | **Spreadsheet Formula Injection & mất số `0` SĐT khi xuất Excel**    | Nguy cơ thực thi công thức độc hại khi admin mở file; sai số điện thoại | Prefix `'` cho chuỗi bắt đầu bằng `=`, `+`, `-`, `@`, `\t`, `\r`; định dạng cột `phone` kiểu text (`@`).                                                           |
 | **Mật khẩu bị lộ hoặc admin đổi mật khẩu nhưng session cũ vẫn sống** | Lỗ hổng bảo mật tài khoản quản trị                                      | Lưu `session_version` trong bảng `admins`, đối chiếu ở `requireAdmin()`, tăng `session_version` ngay khi đổi mật khẩu.                                             |
-| **Giới hạn kết nối & tuổi thọ database trên Render**                 | Lỗi connection exhaustion hoặc mất dữ liệu nếu dùng gói free hết hạn    | Dùng Prisma singleton + connection pooling phù hợp; kiểm tra kỹ plan, thời hạn, TLS và thiết lập quy trình backup/restore ở Phase 9.                               |
+| **Giới hạn kết nối & cold start trên Neon Serverless**               | Lỗi connection exhaustion trên Vercel hoặc chậm khi compute wake-up     | Dùng Prisma singleton + Neon Pooled URL (`DATABASE_URL`) cho runtime, Direct URL (`DIRECT_URL`) cho migration; kiểm tra plan, branch/backup và restore ở Phase 9. |
 | **In-memory rate limiting trên Vercel Serverless**                   | Giới hạn chỉ mang tính tương đối giữa các serverless instances          | Phù hợp với yêu cầu "basic rate limiting" của MVP; kết hợp unique constraint database và UI anti-double-submit để bảo vệ toàn vẹn dữ liệu mà không cần thêm Redis. |

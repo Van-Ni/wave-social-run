@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Mail } from "lucide-react";
 import { useLandingLocale } from "@/components/public/landing-locale-provider";
 import { Reveal } from "@/components/public/motion-primitives";
 import { WaveSocialLinks } from "@/components/public/wave-social-links";
 import { WaveLogo } from "@/components/shared/wave-logo";
+import { smoothScrollToSection } from "@/lib/smooth-scroll";
 import { WAVE_BRAND } from "@/lib/wave-brand";
 
 export function PublicFooter() {
+  const pathname = usePathname();
   const { copy } = useLandingLocale();
   const f = copy.footer;
 
@@ -46,6 +49,11 @@ export function PublicFooter() {
                 <li>
                   <Link
                     href="/#register-now"
+                    onClick={(event) => {
+                      if (pathname === "/" && smoothScrollToSection("register-now")) {
+                        event.preventDefault();
+                      }
+                    }}
                     className="transition-colors hover:text-white"
                   >
                     {f.exploreRegister}
@@ -54,6 +62,11 @@ export function PublicFooter() {
                 <li>
                   <Link
                     href="/#social-runs"
+                    onClick={(event) => {
+                      if (pathname === "/" && smoothScrollToSection("social-runs")) {
+                        event.preventDefault();
+                      }
+                    }}
                     className="transition-colors hover:text-white"
                   >
                     {f.exploreRuns}

@@ -7,11 +7,13 @@ import {
   computeRemainingSlots,
   type RegistrationAvailability,
 } from "@/lib/events";
+import { createDefaultFormSchema } from "@/lib/form-schema";
 import {
   createEventSchema,
   listAdminEventsQuerySchema,
   updateEventSchema,
 } from "@/lib/validations/event.schema";
+import { isValidPublishableFormSchema } from "@/lib/validations/form.schema";
 
 export interface AdminEventDto {
   id: string;
@@ -103,10 +105,6 @@ function toAdminEventDto(
   };
 }
 
-function isValidFormSchemaForPhase4(formSchema: Prisma.JsonValue): boolean {
-  return Array.isArray(formSchema);
-}
-
 function validateScheduleCompleteForPublish(event: Event): void {
   if (!event.title.trim() || !event.location.trim() || event.capacity <= 0) {
     throw new AppError(
@@ -144,10 +142,10 @@ function validateScheduleCompleteForPublish(event: Event): void {
     );
   }
 
-  if (!isValidFormSchemaForPhase4(event.formSchema)) {
+  if (!isValidPublishableFormSchema(event.formSchema)) {
     throw new AppError(
       "INVALID_FORM_SCHEMA",
-      "Cấu hình form đăng ký không hợp lệ.",
+      "Cấu hình form đăng ký không hợp lệ. Vui lòng kiểm tra lại Form Builder trước khi Publish hoặc mở đăng ký.",
       400,
     );
   }
@@ -337,7 +335,8 @@ export async function createEvent(rawInput: unknown): Promise<AdminEventDto> {
         registrationOpenAt: parsed.data.registrationOpenAt,
         registrationCloseAt: parsed.data.registrationCloseAt,
         bannerUrl: parsed.data.bannerUrl,
-        formSchema: [],
+        formSchema:
+          createDefaultFormSchema() as unknown as Prisma.InputJsonValue,
       },
     });
 
