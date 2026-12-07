@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { AdminTopLoadingBar } from "@/components/admin/admin-skeletons";
 import { PasswordInput } from "@/components/admin/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,10 +29,11 @@ export function AdminRegisterForm() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [navigating, setNavigating] = useState(false);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || navigating) return;
 
     setFormError(null);
     setFieldErrors({});
@@ -55,6 +57,7 @@ export function AdminRegisterForm() {
     }
 
     setSubmitting(true);
+    let didNavigate = false;
     try {
       const response = await fetch("/api/auth/register", {
         method: "POST",
@@ -79,6 +82,8 @@ export function AdminRegisterForm() {
         return;
       }
 
+      didNavigate = true;
+      setNavigating(true);
       toast.success("Đăng ký tài khoản Admin thành công!");
       router.replace("/admin/login?registered=1");
     } catch {
@@ -86,12 +91,17 @@ export function AdminRegisterForm() {
       setFormError(fallback);
       toast.error(fallback);
     } finally {
-      setSubmitting(false);
+      if (!didNavigate) {
+        setSubmitting(false);
+      }
     }
   }
 
+  const isBusy = submitting || navigating;
+
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      {navigating ? <AdminTopLoadingBar /> : null}
       {formError ? (
         <div
           role="alert"
@@ -201,13 +211,15 @@ export function AdminRegisterForm() {
       <Button
         type="submit"
         size="lg"
-        disabled={submitting}
+        disabled={isBusy}
         className="w-full"
       >
-        {submitting ? (
+        {isBusy ? (
           <>
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            Đang tạo tài khoản...
+            {navigating
+              ? "Đang chuyển đến trang đăng nhập..."
+              : "Đang tạo tài khoản..."}
           </>
         ) : (
           "Tạo tài khoản Admin"

@@ -121,28 +121,27 @@ export async function getEventForm(eventId: string): Promise<AdminEventFormDto> 
     throw new AppError("EVENT_NOT_FOUND", "Không tìm thấy sự kiện.", 404);
   }
 
-  const event = await db.event.findUnique({
-    where: { id: eventId },
-    select: {
-      id: true,
-      title: true,
-      slug: true,
-      status: true,
-      formSchema: true,
-      updatedAt: true,
-    },
-  });
+  const [event, totalRegistrations, confirmedRegistrations] = await Promise.all([
+    db.event.findUnique({
+      where: { id: eventId },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        status: true,
+        formSchema: true,
+        updatedAt: true,
+      },
+    }),
+    db.registration.count({ where: { eventId } }),
+    db.registration.count({
+      where: { eventId, status: "CONFIRMED" },
+    }),
+  ]);
 
   if (!event) {
     throw new AppError("EVENT_NOT_FOUND", "Không tìm thấy sự kiện.", 404);
   }
-
-  const [totalRegistrations, confirmedRegistrations] = await Promise.all([
-    db.registration.count({ where: { eventId: event.id } }),
-    db.registration.count({
-      where: { eventId: event.id, status: "CONFIRMED" },
-    }),
-  ]);
 
   const usage = await queryFormUsageSnapshot(
     db,

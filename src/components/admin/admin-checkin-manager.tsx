@@ -14,13 +14,10 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AdminCheckInListSkeleton } from "@/components/admin/admin-skeletons";
 import { Pagination } from "@/components/shared/pagination";
 import { SearchInput } from "@/components/shared/search-input";
-import {
-  EmptyState,
-  ErrorState,
-  TableSkeletonState,
-} from "@/components/shared/status-states";
+import { EmptyState, ErrorState } from "@/components/shared/status-states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -452,9 +449,7 @@ export function AdminCheckInManager({ initialData }: AdminCheckInManagerProps) {
       {/* Runner Check-in List */}
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         {loading ? (
-          <div className="p-4">
-            <TableSkeletonState rows={6} className="border-0 p-0" />
-          </div>
+          <AdminCheckInListSkeleton rows={6} />
         ) : error ? (
           <div className="p-6">
             <ErrorState

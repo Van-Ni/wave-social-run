@@ -78,6 +78,9 @@
   --ring: #0036ff;
 
   /* Status Tokens */
+  --skeleton-base: #e6ebf3;
+  --skeleton-highlight: rgba(255, 255, 255, 0.72);
+
   --status-open-bg: #ecfdf5;
   --status-open-fg: #065f46;
   --status-open-border: #a7f3d0;
@@ -144,6 +147,58 @@
   animation-name: wave-slide-progress;
   animation-timing-function: linear;
   animation-fill-mode: forwards;
+}
+
+@keyframes wave-skeleton-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.wave-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--skeleton-base);
+}
+
+.wave-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    100deg,
+    transparent 15%,
+    var(--skeleton-highlight) 50%,
+    transparent 85%
+  );
+  animation: wave-skeleton-shimmer 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes wave-loading-bar {
+  0% {
+    transform: translateX(-100%) scaleX(0.35);
+  }
+  50% {
+    transform: translateX(35%) scaleX(0.65);
+  }
+  100% {
+    transform: translateX(110%) scaleX(0.35);
+  }
+}
+
+.animate-wave-loading-bar {
+  animation: wave-loading-bar 1.25s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wave-skeleton::after,
+  .animate-wave-loading-bar {
+    animation: none;
+  }
 }
 
 .wave-richtext {

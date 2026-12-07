@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2, ShieldCheck } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { toast } from "sonner";
+import { useAdminNavigation } from "@/components/admin/admin-navigation-context";
 import { PasswordInput } from "@/components/admin/password-input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -20,6 +21,7 @@ interface ApiErrorResponse {
 
 export function AdminChangePasswordForm() {
   const router = useRouter();
+  const { startNavigation } = useAdminNavigation();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
@@ -51,6 +53,7 @@ export function AdminChangePasswordForm() {
     }
 
     setSubmitting(true);
+    let didNavigate = false;
     try {
       const response = await fetch("/api/admin/account/password", {
         method: "POST",
@@ -63,6 +66,8 @@ export function AdminChangePasswordForm() {
       if (!response.ok) {
         if (response.status === 401) {
           toast.error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+          didNavigate = true;
+          startNavigation("/admin/login");
           router.replace("/admin/login");
           router.refresh();
           return;
@@ -82,8 +87,10 @@ export function AdminChangePasswordForm() {
         return;
       }
 
+      didNavigate = true;
       await signOut({ redirect: false });
       toast.success("Đổi mật khẩu thành công. Vui lòng đăng nhập lại.");
+      startNavigation("/admin/login");
       router.replace("/admin/login?passwordChanged=1");
       router.refresh();
     } catch {
@@ -91,7 +98,9 @@ export function AdminChangePasswordForm() {
       setFormError(fallback);
       toast.error(fallback);
     } finally {
-      setSubmitting(false);
+      if (!didNavigate) {
+        setSubmitting(false);
+      }
     }
   }
 

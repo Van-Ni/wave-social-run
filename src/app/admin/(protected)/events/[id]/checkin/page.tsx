@@ -47,8 +47,7 @@ export default async function AdminEventCheckInPage({
           <div className="flex flex-wrap items-center gap-2">
             <EventStatusBadge status={initialData.event.status} />
             <Badge variant="secondary" className="font-mono-tabular">
-              {initialData.event.checkedInCount} /{" "}
-              {initialData.event.confirmedCount} đã check-in
+              {initialData.event.confirmedCount} Confirmed
             </Badge>
           </div>
         }

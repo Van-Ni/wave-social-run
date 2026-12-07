@@ -52,13 +52,46 @@ export function TableSkeletonState({
   return (
     <div
       role="status"
+      aria-busy="true"
       aria-label="Đang tải bảng dữ liệu"
-      className={cn("space-y-3 rounded-lg border border-border bg-card p-4", className)}
+      className={cn(
+        "overflow-hidden rounded-lg border border-border bg-card p-4",
+        className,
+      )}
     >
-      <Skeleton className="h-9 w-full" />
-      {Array.from({ length: rows }, (_, index) => (
-        <Skeleton key={index} className="h-11 w-full" />
-      ))}
+      {/* Header strip */}
+      <div className="flex items-center gap-4 border-b border-border bg-muted/45 px-3 py-2.5 rounded-t-md">
+        <Skeleton className="h-3.5 w-32 sm:w-44" />
+        <Skeleton className="hidden h-3.5 w-24 sm:block" />
+        <Skeleton className="hidden h-3.5 w-28 md:block" />
+        <Skeleton className="ml-auto h-3.5 w-16" />
+        <Skeleton className="h-3.5 w-14" />
+      </div>
+
+      {/* Realistic data rows */}
+      <div className="divide-y divide-border/70">
+        {Array.from({ length: rows }, (_, index) => {
+          const titleWidth =
+            index % 3 === 0 ? "w-44 sm:w-56" : index % 3 === 1 ? "w-36 sm:w-48" : "w-40 sm:w-52";
+          return (
+            <div
+              key={index}
+              className="flex items-center gap-4 px-3 py-3.5"
+            >
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <Skeleton className={cn("h-4 max-w-full", titleWidth)} />
+                <Skeleton className="h-3 w-28 sm:hidden" />
+              </div>
+              <Skeleton className="hidden h-3.5 w-28 sm:block" />
+              <Skeleton className="hidden h-5 w-20 rounded-full md:block" />
+              <Skeleton className="hidden h-5 w-20 rounded-full lg:block" />
+              <Skeleton className="ml-auto h-4 w-14" />
+              <Skeleton className="size-7 shrink-0 rounded-md" />
+            </div>
+          );
+        })}
+      </div>
+      <span className="sr-only">Đang tải dữ liệu...</span>
     </div>
   );
 }

@@ -20,6 +20,7 @@ import {
   UserX,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AdminRegistrationDetailSkeleton } from "@/components/admin/admin-skeletons";
 import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { DataTableShell } from "@/components/shared/data-table-shell";
 import { Pagination } from "@/components/shared/pagination";
@@ -1117,10 +1118,9 @@ export function AdminRegistrationsManager({
             </p>
 
             {detailLoading && !detailData ? (
-              <div className="flex items-center gap-2 py-4 text-xs text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" />
-                Đang tải chi tiết câu trả lời...
-              </div>
+              <AdminRegistrationDetailSkeleton
+                items={Math.max(3, Math.min(5, data.customFields.length || 3))}
+              />
             ) : (
               <div className="space-y-2.5">
                 {(detailData

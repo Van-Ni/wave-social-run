@@ -6,19 +6,23 @@ import { useRouter } from "next/navigation";
 import {
   Archive,
   ArrowUpDown,
+  ClipboardCheck,
   Copy,
   Eye,
   FileSliders,
   Globe,
   GlobeLock,
+  Loader2,
   Lock,
   LockOpen,
   MoreHorizontal,
   Pencil,
   Plus,
   RotateCcw,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useAdminNavigation } from "@/components/admin/admin-navigation-context";
 import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { DataTableShell } from "@/components/shared/data-table-shell";
 import { Pagination } from "@/components/shared/pagination";
@@ -57,6 +61,7 @@ import {
 } from "@/components/ui/table";
 import { formatVietnamDate, formatVietnamDateTime } from "@/lib/date";
 import type { RegistrationAvailability } from "@/lib/events";
+import { cn } from "@/lib/utils";
 import type {
   AdminEventDto,
   PaginatedAdminEvents,
@@ -75,6 +80,7 @@ export function AdminEventsManager({
   initialData: PaginatedAdminEvents;
 }) {
   const router = useRouter();
+  const { startNavigation } = useAdminNavigation();
   const [data, setData] = useState<PaginatedAdminEvents>(initialData);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -372,7 +378,10 @@ export function AdminEventsManager({
               {data.items.map((event) => {
                 const isBusy = actionLoadingId === event.id;
                 return (
-                  <TableRow key={event.id}>
+                  <TableRow
+                    key={event.id}
+                    className={cn(isBusy && "opacity-60 transition-opacity")}
+                  >
                     <TableCell>
                       <Link
                         href={`/admin/events/${event.id}`}
@@ -421,7 +430,14 @@ export function AdminEventsManager({
                             disabled={isBusy}
                             aria-label={`Thao tác cho ${event.title}`}
                           >
-                            <MoreHorizontal className="size-4" />
+                            {isBusy ? (
+                              <Loader2
+                                className="size-4 animate-spin text-primary"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <MoreHorizontal className="size-4" />
+                            )}
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-52">
@@ -448,6 +464,20 @@ export function AdminEventsManager({
                             </Link>
                           </DropdownMenuItem>
 
+                          <DropdownMenuItem asChild>
+                            <Link href={`/admin/events/${event.id}/registrations`}>
+                              <Users className="size-4" />
+                              Quản lý Runners
+                            </Link>
+                          </DropdownMenuItem>
+
+                          <DropdownMenuItem asChild>
+                            <Link href={`/admin/events/${event.id}/checkin`}>
+                              <ClipboardCheck className="size-4" />
+                              Check-in ngày chạy
+                            </Link>
+                          </DropdownMenuItem>
+
                           <DropdownMenuItem
                             onSelect={() => {
                               void runEventAction(
@@ -456,9 +486,9 @@ export function AdminEventsManager({
                                 "Đã sao chép sự kiện sang bản nháp mới.",
                                 (created) => {
                                   if (created) {
-                                    router.push(
-                                      `/admin/events/${created.id}/edit`,
-                                    );
+                                    const targetHref = `/admin/events/${created.id}/edit`;
+                                    startNavigation(targetHref);
+                                    router.push(targetHref);
                                     router.refresh();
                                   }
                                 },

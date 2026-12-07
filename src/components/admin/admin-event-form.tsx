@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, AlertTriangle, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
+import { useAdminNavigation } from "@/components/admin/admin-navigation-context";
 import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -38,6 +39,7 @@ interface AdminEventFormProps {
 
 export function AdminEventForm({ mode, event }: AdminEventFormProps) {
   const router = useRouter();
+  const { startNavigation } = useAdminNavigation();
   const isEdit = mode === "edit" && Boolean(event);
 
   const [title, setTitle] = useState(event?.title ?? "");
@@ -119,6 +121,7 @@ export function AdminEventForm({ mode, event }: AdminEventFormProps) {
     setSubmitting(true);
     setFormError(null);
 
+    let didNavigate = false;
     try {
       const endpoint =
         isEdit && event
@@ -139,6 +142,8 @@ export function AdminEventForm({ mode, event }: AdminEventFormProps) {
       if (!response.ok) {
         if (response.status === 401) {
           toast.error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+          didNavigate = true;
+          startNavigation("/admin/login");
           router.replace("/admin/login");
           router.refresh();
           return;
@@ -167,20 +172,25 @@ export function AdminEventForm({ mode, event }: AdminEventFormProps) {
           : "Đã tạo sự kiện bản nháp (DRAFT) thành công.",
       );
 
-      if (savedEvent) {
-        router.push(`/admin/events/${savedEvent.id}`);
-      } else {
-        router.push("/admin/events");
-      }
+      didNavigate = true;
+      setConfirmOpen(false);
+      setPendingPayload(null);
+      const targetHref = savedEvent
+        ? `/admin/events/${savedEvent.id}`
+        : "/admin/events";
+      startNavigation(targetHref);
+      router.push(targetHref);
       router.refresh();
     } catch {
       const msg = "Không thể kết nối đến máy chủ. Vui lòng thử lại.";
       setFormError(msg);
       toast.error(msg);
     } finally {
-      setSubmitting(false);
-      setConfirmOpen(false);
-      setPendingPayload(null);
+      if (!didNavigate) {
+        setSubmitting(false);
+        setConfirmOpen(false);
+        setPendingPayload(null);
+      }
     }
   }
 

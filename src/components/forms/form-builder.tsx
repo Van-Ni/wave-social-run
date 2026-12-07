@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ChevronRight,
@@ -78,6 +79,7 @@ function serializeSchema(schema: FormSchema): string {
 }
 
 export function FormBuilder({ initialData }: FormBuilderProps) {
+  const router = useRouter();
   const [savedData, setSavedData] = useState<AdminEventFormDto>(initialData);
   const [schema, setSchema] = useState<FormSchema>(initialData.formSchema);
   const [selectedFieldId, setSelectedFieldId] = useState<string>(
@@ -288,6 +290,12 @@ export function FormBuilder({ initialData }: FormBuilderProps) {
         method: "GET",
         cache: "no-store",
       });
+      if (response.status === 401) {
+        toast.error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+        router.replace("/admin/login");
+        router.refresh();
+        return;
+      }
       const json = (await response.json()) as {
         data?: AdminEventFormDto;
         error?: { message?: string };
@@ -338,6 +346,13 @@ export function FormBuilder({ initialData }: FormBuilderProps) {
           expectedRevision: savedData.revision,
         }),
       });
+
+      if (response.status === 401) {
+        toast.error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+        router.replace("/admin/login");
+        router.refresh();
+        return;
+      }
 
       const payload = (await response.json()) as {
         data?: AdminEventFormDto;

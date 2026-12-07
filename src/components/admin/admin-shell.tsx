@@ -1,6 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -20,6 +26,8 @@ import {
   X,
 } from "lucide-react";
 import { signOut } from "next-auth/react";
+import { AdminNavigationContext } from "@/components/admin/admin-navigation-context";
+import { AdminRouteSkeleton } from "@/components/admin/admin-skeletons";
 import { WAVE_EASE } from "@/components/public/motion-primitives";
 import { WaveLogo } from "@/components/shared/wave-logo";
 import { Button } from "@/components/ui/button";
@@ -89,6 +97,8 @@ function buildBreadcrumbs(pathname: string): BreadcrumbItem[] {
         crumbs.push({ label: "Registration Form" });
       } else if (segments[3] === "registrations") {
         crumbs.push({ label: "Runners" });
+      } else if (segments[3] === "checkin") {
+        crumbs.push({ label: "Check-in" });
       }
     }
   } else if (segments[1] === "settings") {
@@ -124,14 +134,143 @@ export function AdminShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [pendingPath, setPendingPath] = useState<string | null>(null);
 
-  const breadcrumbs = buildBreadcrumbs(pathname);
+  const startNavigation = useCallback((href: string) => {
+    try {
+      const url = new URL(href, window.location.origin);
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname) {
+        setPendingPath(null);
+        return;
+      }
+      setMobileOpen(false);
+      setPendingPath(url.pathname);
+    } catch {
+      // Ignore malformed hrefs
+    }
+  }, []);
+
+  // Synchronously resolve pendingPath to null on the very first render where
+  // pathname matches the target, preventing any extra skeleton frame.
+  const activePendingPath =
+    pendingPath && pendingPath !== pathname ? pendingPath : null;
+
+  // Clear pending navigation state whenever the committed route changes
+  // (including redirects to a different path than originally clicked).
+  useEffect(() => {
+    setPendingPath(null);
+  }, [pathname]);
+
+  // Safety timeout so an aborted or failed navigation can never leave a stuck skeleton.
+  useEffect(() => {
+    if (!activePendingPath) return;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    const timer = window.setTimeout(() => {
+      setPendingPath(null);
+    }, 15000);
+    return () => window.clearTimeout(timer);
+  }, [activePendingPath]);
+
+  // Intercept internal link clicks at document capture level (covers Sidebar,
+  // Event Tabs, Table links, AND Radix DropdownMenu portals) for 0ms skeleton feedback.
+  useEffect(() => {
+    function handleDocumentClick(event: MouseEvent) {
+      if (
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+
+      // Ignore links clicked while editing inside Tiptap / contenteditable editors
+      if (target.closest("[contenteditable='true'], .ProseMirror")) return;
+
+      const anchor = target.closest("a[href]");
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+
+      if (
+        anchor.target === "_blank" ||
+        anchor.hasAttribute("download") ||
+        anchor.getAttribute("aria-disabled") === "true" ||
+        anchor.dataset.noNavLoading === "true"
+      ) {
+        return;
+      }
+
+      const rawHref = anchor.getAttribute("href");
+      if (
+        !rawHref ||
+        rawHref.startsWith("#") ||
+        rawHref.startsWith("mailto:") ||
+        rawHref.startsWith("tel:") ||
+        rawHref.startsWith("javascript:")
+      ) {
+        return;
+      }
+
+      let url: URL;
+      try {
+        url = new URL(anchor.href, window.location.href);
+      } catch {
+        return;
+      }
+
+      if (url.origin !== window.location.origin) return;
+
+      const currentUrl = new URL(window.location.href);
+      if (url.pathname === currentUrl.pathname) {
+        // If user clicked back to the currently active route while another route was pending,
+        // cancel the pending skeleton cleanly.
+        if (url.search === currentUrl.search) {
+          setPendingPath(null);
+        }
+        return;
+      }
+
+      setMobileOpen(false);
+      setPendingPath(url.pathname);
+    }
+
+    function handlePopState() {
+      const nextPath = window.location.pathname;
+      setMobileOpen(false);
+      setPendingPath(nextPath);
+    }
+
+    document.addEventListener("click", handleDocumentClick, true);
+    window.addEventListener("popstate", handlePopState);
+    return () => {
+      document.removeEventListener("click", handleDocumentClick, true);
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, []);
+
+  const effectivePathname = activePendingPath ?? pathname;
+  const breadcrumbs = buildBreadcrumbs(effectivePathname);
   const initials = getInitials(admin.name);
+
+  const navContextValue = useMemo(
+    () => ({ startNavigation, pendingPath: activePendingPath }),
+    [startNavigation, activePendingPath],
+  );
 
   async function handleLogout() {
     if (loggingOut) return;
     setLoggingOut(true);
-    await signOut({ redirectTo: "/admin/login" });
+    setPendingPath("/admin/login");
+    try {
+      await signOut({ redirectTo: "/admin/login" });
+    } catch {
+      setLoggingOut(false);
+      setPendingPath(null);
+    }
   }
 
   function renderNavItems(isCompact: boolean, onNavigate?: () => void) {
@@ -140,8 +279,8 @@ export function AdminShell({
         {ADMIN_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = item.exact
-            ? pathname === item.href
-            : pathname.startsWith(
+            ? effectivePathname === item.href
+            : effectivePathname.startsWith(
                 "matchPrefix" in item ? item.matchPrefix : item.href,
               );
 
@@ -170,7 +309,8 @@ export function AdminShell({
   }
 
   return (
-    <div className="flex min-h-screen bg-[var(--wave-surface)] text-foreground">
+    <AdminNavigationContext.Provider value={navContextValue}>
+      <div className="flex min-h-screen bg-[var(--wave-surface)] text-foreground">
       {/* Desktop Collapsible Sidebar */}
       <aside
         className={cn(
@@ -421,17 +561,22 @@ export function AdminShell({
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6">
+          {activePendingPath ? (
+            <AdminRouteSkeleton targetPath={activePendingPath} />
+          ) : null}
           <motion.div
             key={pathname}
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.24, ease: WAVE_EASE }}
+            transition={{ duration: 0.2, ease: WAVE_EASE }}
+            className={activePendingPath ? "hidden" : undefined}
           >
             {children}
           </motion.div>
         </main>
       </div>
     </div>
+    </AdminNavigationContext.Provider>
   );
 }
 

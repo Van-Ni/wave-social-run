@@ -14,6 +14,7 @@ import {
   Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useAdminNavigation } from "@/components/admin/admin-navigation-context";
 import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import type { AdminEventDto } from "@/services/event.service";
@@ -22,6 +23,7 @@ type ConfirmKind = "unpublish" | "archive" | "closeRegistration";
 
 export function AdminEventDetailActions({ event }: { event: AdminEventDto }) {
   const router = useRouter();
+  const { startNavigation } = useAdminNavigation();
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [confirmKind, setConfirmKind] = useState<ConfirmKind | null>(null);
 
@@ -85,7 +87,9 @@ export function AdminEventDetailActions({ event }: { event: AdminEventDto }) {
               "Đã sao chép sự kiện. Hãy nhập ngày & giờ chạy mới.",
               (created) => {
                 if (created) {
-                  router.push(`/admin/events/${created.id}/edit`);
+                  const targetHref = `/admin/events/${created.id}/edit`;
+                  startNavigation(targetHref);
+                  router.push(targetHref);
                   router.refresh();
                 }
               },

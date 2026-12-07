@@ -847,9 +847,25 @@ export async function listAdminEventRegistrations(
     );
   }
 
-  const event = await db.event.findUnique({
-    where: { id: eventId },
-  });
+  const [event, confirmedCount, cancelledCount, checkedInCount] =
+    await Promise.all([
+      db.event.findUnique({
+        where: { id: eventId },
+      }),
+      db.registration.count({
+        where: { eventId, status: "CONFIRMED" },
+      }),
+      db.registration.count({
+        where: { eventId, status: "CANCELLED" },
+      }),
+      db.registration.count({
+        where: {
+          eventId,
+          status: "CONFIRMED",
+          checkedInAt: { not: null },
+        },
+      }),
+    ]);
 
   if (!event) {
     throw new AppError("EVENT_NOT_FOUND", "Không tìm thấy sự kiện.", 404);
@@ -857,22 +873,6 @@ export async function listAdminEventRegistrations(
 
   const formSchema = resolveEventFormSchema(event.formSchema);
   const customFields = formSchema.fields.filter((field) => !field.isSystem);
-
-  const [confirmedCount, cancelledCount, checkedInCount] = await Promise.all([
-    db.registration.count({
-      where: { eventId: event.id, status: "CONFIRMED" },
-    }),
-    db.registration.count({
-      where: { eventId: event.id, status: "CANCELLED" },
-    }),
-    db.registration.count({
-      where: {
-        eventId: event.id,
-        status: "CONFIRMED",
-        checkedInAt: { not: null },
-      },
-    }),
-  ]);
 
   const {
     search,
@@ -925,18 +925,32 @@ export async function listAdminEventRegistrations(
             : [{ createdAt: sortOrder }, { id: "asc" }];
 
   const shouldPaginate = options.paginate !== false;
-  const total = await db.registration.count({ where });
+  const requestedSkip = shouldPaginate ? (page - 1) * pageSize : 0;
+
+  const [total, initialRows] = await Promise.all([
+    db.registration.count({ where }),
+    db.registration.findMany({
+      where,
+      orderBy,
+      ...(shouldPaginate ? { skip: requestedSkip, take: pageSize } : {}),
+    }),
+  ]);
+
   const totalPages = shouldPaginate
     ? Math.max(1, Math.ceil(total / pageSize))
     : 1;
   const safePage = shouldPaginate ? Math.min(page, totalPages) : 1;
   const skip = shouldPaginate ? (safePage - 1) * pageSize : 0;
 
-  const rows = await db.registration.findMany({
-    where,
-    orderBy,
-    ...(shouldPaginate ? { skip, take: pageSize } : {}),
-  });
+  const rows =
+    shouldPaginate && safePage !== page
+      ? await db.registration.findMany({
+          where,
+          orderBy,
+          skip,
+          take: pageSize,
+        })
+      : initialRows;
 
   const items: AdminRegistrationRowDto[] = rows.map((row, idx) => {
     const answers = toAnswersRecord(row.answers);
