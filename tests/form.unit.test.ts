@@ -10,6 +10,8 @@ import {
   createOption,
   duplicateCustomField,
   normalizeStoredFormSchema,
+  reindexFields,
+  reorderFields,
   sortAndReindexFields,
   type CheckboxFormField,
   type FormField,
@@ -456,6 +458,54 @@ describe("Phase 5 Dynamic Form Schema & Validation Unit Tests", () => {
         usage,
       }).ok,
     ).toBe(true);
+  });
+
+  it("reorders fields cleanly via reorderFields and reindexFields (including moving system fields)", () => {
+    const base = createDefaultFormSchema();
+    const pace = createCustomField("select", 2, {
+      label: "Pace trung bình",
+      options: ["5:00", "6:00"],
+    });
+    const phone = createCustomField("phone", 3, {
+      label: "Số điện thoại",
+    });
+
+    const initial = [...base.fields, pace, phone];
+
+    // Move pace (index 2) up to index 1
+    const movedUp = reorderFields(initial, 2, 1);
+    expect(movedUp.map((f) => f.id)).toEqual([
+      SYSTEM_FIELD_IDS.FULL_NAME,
+      pace.id,
+      SYSTEM_FIELD_IDS.EMAIL,
+      phone.id,
+    ]);
+    expect(movedUp.map((f) => f.order)).toEqual([0, 1, 2, 3]);
+
+    // Drag last item (phone, index 3) to top (index 0)
+    const movedToTop = reorderFields(movedUp, 3, 0);
+    expect(movedToTop.map((f) => f.id)).toEqual([
+      phone.id,
+      SYSTEM_FIELD_IDS.FULL_NAME,
+      pace.id,
+      SYSTEM_FIELD_IDS.EMAIL,
+    ]);
+    expect(movedToTop.map((f) => f.order)).toEqual([0, 1, 2, 3]);
+
+    // Persisting and re-sorting preserves the new order
+    const resorted = sortAndReindexFields(movedToTop);
+    expect(resorted.map((f) => f.id)).toEqual(movedToTop.map((f) => f.id));
+
+    // reindexFields respects array order rather than stale .order values
+    const manualSwap = [initial[3]!, initial[0]!, initial[1]!, initial[2]!];
+    const reindexed = reindexFields(manualSwap);
+    expect(reindexed.map((f) => f.id)).toEqual([
+      phone.id,
+      SYSTEM_FIELD_IDS.FULL_NAME,
+      SYSTEM_FIELD_IDS.EMAIL,
+      pace.id,
+    ]);
+    expect(reindexed.map((f) => f.order)).toEqual([0, 1, 2, 3]);
   });
 
   it("safely normalizes legacy Phase 4 array schemas and rejects corrupted schemas for publish", () => {

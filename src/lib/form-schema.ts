@@ -477,13 +477,39 @@ export function duplicateCustomField(field: FormField, order: number): FormField
   }
 }
 
+export function reindexFields(fields: FormField[]): FormField[] {
+  return fields.map((field, index) => ({
+    ...field,
+    order: index,
+  }));
+}
+
+export function reorderFields(
+  fields: FormField[],
+  fromIndex: number,
+  toIndex: number,
+): FormField[] {
+  if (
+    fromIndex === toIndex ||
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= fields.length ||
+    toIndex >= fields.length
+  ) {
+    return reindexFields(fields);
+  }
+
+  const next = [...fields];
+  const [moved] = next.splice(fromIndex, 1);
+  if (!moved) {
+    return reindexFields(fields);
+  }
+  next.splice(toIndex, 0, moved);
+  return reindexFields(next);
+}
+
 export function sortAndReindexFields(fields: FormField[]): FormField[] {
-  return [...fields]
-    .sort((a, b) => a.order - b.order)
-    .map((field, index) => ({
-      ...field,
-      order: index,
-    }));
+  return reindexFields([...fields].sort((a, b) => a.order - b.order));
 }
 
 export interface QuickFieldPreset {

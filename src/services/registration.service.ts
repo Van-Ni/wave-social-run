@@ -1,21 +1,43 @@
-import { Prisma, type Event } from "@prisma/client";
+import {
+  Prisma,
+  type Event,
+  type EventStatus,
+  type RegistrationStatus,
+} from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { formatVietnamIsoDate } from "@/lib/date";
 import { AppError, formatZodFieldErrors } from "@/lib/errors";
+import { isValidUuid, withEventLock } from "@/lib/event-lock";
 import {
   computeRegistrationAvailability,
   computeRemainingSlots,
   type RegistrationAvailability,
 } from "@/lib/events";
 import {
+  buildRegistrationsExcelBuffer,
+  buildRegistrationsExportFilename,
+  formatDynamicAnswerDisplay,
+} from "@/lib/excel";
+import {
   createDefaultFormSchema,
+  isChoiceFormField,
   normalizeStoredFormSchema,
+  sortAndReindexFields,
+  type ChoiceFormField,
+  type FormField,
+  type FormFieldType,
   type FormSchema,
 } from "@/lib/form-schema";
 import {
   formSchemaValidator,
   validateFormAnswers,
 } from "@/lib/validations/form.schema";
+import { listAdminRegistrationsQuerySchema } from "@/lib/validations/registration.schema";
+import {
+  getAdminDashboardSummary,
+  type AdminDashboardSummary,
+} from "@/services/event.service";
 
 export interface PublicEventDto {
   id: string;
@@ -24,8 +46,8 @@ export interface PublicEventDto {
   description: string;
   location: string;
   eventDate: string;
-  registrationOpenAt: string;
-  registrationCloseAt: string;
+  registrationOpenAt: string | null;
+  registrationCloseAt: string | null;
   bannerUrl: string | null;
   status: "PUBLISHED";
   capacity: number;
@@ -67,12 +89,7 @@ function toPublicEventDto(
   confirmedCount: number,
   now: Date = new Date(),
 ): PublicEventDto | null {
-  if (
-    event.status !== "PUBLISHED" ||
-    !event.eventDate ||
-    !event.registrationOpenAt ||
-    !event.registrationCloseAt
-  ) {
+  if (event.status !== "PUBLISHED" || !event.eventDate) {
     return null;
   }
 
@@ -84,18 +101,13 @@ function toPublicEventDto(
     : createDefaultFormSchema();
 
   const remainingSlots = computeRemainingSlots(event.capacity, confirmedCount);
-  const registrationAvailability = computeRegistrationAvailability(
-    {
-      status: event.status,
-      registrationEnabled: event.registrationEnabled,
-      eventDate: event.eventDate,
-      registrationOpenAt: event.registrationOpenAt,
-      registrationCloseAt: event.registrationCloseAt,
-      capacity: event.capacity,
-      confirmedCount,
-    },
-    now,
-  );
+  const registrationAvailability = computeRegistrationAvailability({
+    status: event.status,
+    registrationEnabled: event.registrationEnabled,
+    eventDate: event.eventDate,
+    capacity: event.capacity,
+    confirmedCount,
+  });
 
   return {
     id: event.id,
@@ -104,8 +116,12 @@ function toPublicEventDto(
     description: event.description,
     location: event.location,
     eventDate: event.eventDate.toISOString(),
-    registrationOpenAt: event.registrationOpenAt.toISOString(),
-    registrationCloseAt: event.registrationCloseAt.toISOString(),
+    registrationOpenAt: event.registrationOpenAt
+      ? event.registrationOpenAt.toISOString()
+      : null,
+    registrationCloseAt: event.registrationCloseAt
+      ? event.registrationCloseAt.toISOString()
+      : null,
     bannerUrl: event.bannerUrl,
     status: "PUBLISHED",
     capacity: event.capacity,
@@ -128,8 +144,6 @@ export async function listPublicPublishedEvents(
     where: {
       status: "PUBLISHED",
       eventDate: { not: null },
-      registrationOpenAt: { not: null },
-      registrationCloseAt: { not: null },
     },
     include: {
       _count: {
@@ -163,7 +177,6 @@ export async function listPublicPublishedEvents(
 
   const featuredEvent =
     upcoming.find((item) => item.registrationAvailability === "OPEN") ??
-    upcoming.find((item) => item.registrationAvailability === "NOT_OPEN") ??
     upcoming[0] ??
     past[0] ??
     null;
@@ -217,7 +230,6 @@ export async function getPublicPublishedEventBySlug(
 export async function submitPublicRegistration(
   slug: string,
   rawInput: unknown,
-  now: Date = new Date(),
 ): Promise<RegistrationReceiptDto> {
   const cleanSlug = slug.trim().toLowerCase();
   if (!cleanSlug) {
@@ -271,14 +283,10 @@ export async function submitPublicRegistration(
       );
     }
 
-    if (
-      !event.eventDate ||
-      !event.registrationOpenAt ||
-      !event.registrationCloseAt
-    ) {
+    if (!event.eventDate) {
       throw new AppError(
         "REGISTRATION_CLOSED",
-        "Sự kiện chưa hoàn tất lịch mở đăng ký.",
+        "Sự kiện chưa thiết lập ngày giờ diễn ra.",
         409,
       );
     }
@@ -290,27 +298,11 @@ export async function submitPublicRegistration(
       },
     });
 
-    // Check registration window, manual toggle, and remaining capacity inside the lock
+    // Check manual registration toggle and remaining capacity inside the lock
     if (!event.registrationEnabled) {
       throw new AppError(
         "REGISTRATION_CLOSED",
         "Cổng đăng ký cho sự kiện này hiện đang đóng.",
-        409,
-      );
-    }
-
-    if (now.getTime() < event.registrationOpenAt.getTime()) {
-      throw new AppError(
-        "REGISTRATION_NOT_OPEN",
-        "Cổng đăng ký chưa mở. Vui lòng quay lại khi đến thời gian mở đăng ký.",
-        409,
-      );
-    }
-
-    if (now.getTime() > event.registrationCloseAt.getTime()) {
-      throw new AppError(
-        "REGISTRATION_CLOSED",
-        "Thời gian đăng ký cho sự kiện này đã kết thúc.",
         409,
       );
     }
@@ -425,4 +417,736 @@ export async function submitPublicRegistration(
   },
     { maxWait: 10_000, timeout: 15_000 },
   );
+}
+
+// ============================================================================
+// Phase 7 — Admin Runner Management, Statistics & Export Excel Services
+// ============================================================================
+
+export interface DailyRegistrationStat {
+  /** YYYY-MM-DD in Asia/Ho_Chi_Minh */
+  date: string;
+  /** DD/MM display label */
+  label: string;
+  confirmed: number;
+  cancelled: number;
+  total: number;
+}
+
+export interface CategoricalOptionStat {
+  optionId: string;
+  label: string;
+  count: number;
+  percentage: number;
+}
+
+export interface CategoricalFieldStat {
+  fieldId: string;
+  label: string;
+  type: "radio" | "select" | "checkbox";
+  answeredCount: number;
+  options: CategoricalOptionStat[];
+}
+
+export interface AdminEventStatsDto {
+  eventId: string;
+  eventTitle: string;
+  eventSlug: string;
+  status: EventStatus;
+  capacity: number;
+  confirmedCount: number;
+  cancelledCount: number;
+  totalRegistrations: number;
+  remainingSlots: number;
+  fillPercentage: number;
+  registrationAvailability: RegistrationAvailability;
+  registrationsByDate: DailyRegistrationStat[];
+  categoricalStats: CategoricalFieldStat[];
+}
+
+export interface AdminRegistrationEventSummary {
+  id: string;
+  title: string;
+  slug: string;
+  status: EventStatus;
+  capacity: number;
+  confirmedCount: number;
+  cancelledCount: number;
+  remainingSlots: number;
+  registrationEnabled: boolean;
+  registrationAvailability: RegistrationAvailability;
+}
+
+export interface AdminRegistrationRowDto {
+  id: string;
+  rowNumber: number;
+  eventId: string;
+  fullName: string;
+  email: string;
+  status: RegistrationStatus;
+  answers: Record<string, unknown>;
+  formattedAnswers: Record<string, string>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaginatedAdminRegistrationsDto {
+  event: AdminRegistrationEventSummary;
+  customFields: FormField[];
+  items: AdminRegistrationRowDto[];
+  meta: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface AdminRegistrationDetailFieldAnswer {
+  fieldId: string;
+  label: string;
+  type: FormFieldType;
+  required: boolean;
+  rawValue: unknown;
+  displayValue: string;
+}
+
+export interface AdminRegistrationDetailDto {
+  id: string;
+  eventId: string;
+  eventTitle: string;
+  eventSlug: string;
+  fullName: string;
+  email: string;
+  status: RegistrationStatus;
+  createdAt: string;
+  updatedAt: string;
+  fieldAnswers: AdminRegistrationDetailFieldAnswer[];
+}
+
+export interface CancelAdminRegistrationResult {
+  registration: {
+    id: string;
+    eventId: string;
+    fullName: string;
+    email: string;
+    status: RegistrationStatus;
+    createdAt: string;
+    updatedAt: string;
+  };
+  event: AdminRegistrationEventSummary;
+}
+
+function toAnswersRecord(value: Prisma.JsonValue): Record<string, unknown> {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  return {};
+}
+
+function resolveEventFormSchema(rawSchema: Prisma.JsonValue): FormSchema {
+  const normalized =
+    normalizeStoredFormSchema(rawSchema) ?? createDefaultFormSchema();
+  return {
+    version: normalized.version,
+    fields: sortAndReindexFields(normalized.fields),
+  };
+}
+
+function buildDynamicAnswerWhereClauses(
+  customFields: FormField[],
+  answerFilters: Record<string, string>,
+): Prisma.RegistrationWhereInput[] {
+  const fieldMap = new Map(customFields.map((field) => [field.id, field]));
+  const clauses: Prisma.RegistrationWhereInput[] = [];
+
+  for (const [fieldId, rawValue] of Object.entries(answerFilters)) {
+    const filterValue = rawValue.trim();
+    if (!filterValue || filterValue === "ALL") {
+      continue;
+    }
+
+    const field = fieldMap.get(fieldId);
+    if (!field) {
+      continue;
+    }
+
+    if (field.type === "radio" || field.type === "select") {
+      clauses.push({
+        answers: {
+          path: [field.id],
+          equals: filterValue,
+        },
+      });
+    } else if (field.type === "checkbox") {
+      clauses.push({
+        answers: {
+          path: [field.id],
+          array_contains: [filterValue],
+        },
+      });
+    } else if (field.type === "number") {
+      const numericVal = Number(filterValue);
+      if (Number.isFinite(numericVal)) {
+        clauses.push({
+          answers: {
+            path: [field.id],
+            equals: numericVal,
+          },
+        });
+      }
+    } else if (field.type === "date") {
+      clauses.push({
+        answers: {
+          path: [field.id],
+          equals: filterValue,
+        },
+      });
+    } else {
+      clauses.push({
+        answers: {
+          path: [field.id],
+          string_contains: filterValue,
+          mode: "insensitive",
+        },
+      });
+    }
+  }
+
+  return clauses;
+}
+
+/**
+ * Computes comprehensive registration statistics for an event:
+ * - Slot capacity / progress / availability
+ * - Daily registration counts grouped in `Asia/Ho_Chi_Minh`
+ * - Categorical breakdowns for all choice questions (`radio`, `select`, `checkbox`)
+ */
+export async function getAdminEventStats(
+  eventId: string,
+): Promise<AdminEventStatsDto> {
+  if (!isValidUuid(eventId)) {
+    throw new AppError("EVENT_NOT_FOUND", "Không tìm thấy sự kiện.", 404);
+  }
+
+  const event = await db.event.findUnique({
+    where: { id: eventId },
+  });
+
+  if (!event) {
+    throw new AppError("EVENT_NOT_FOUND", "Không tìm thấy sự kiện.", 404);
+  }
+
+  const registrations = await db.registration.findMany({
+    where: { eventId: event.id },
+    select: {
+      status: true,
+      answers: true,
+      createdAt: true,
+    },
+    orderBy: { createdAt: "asc" },
+  });
+
+  let confirmedCount = 0;
+  let cancelledCount = 0;
+  const dateBuckets = new Map<
+    string,
+    { confirmed: number; cancelled: number }
+  >();
+
+  for (const reg of registrations) {
+    if (reg.status === "CONFIRMED") {
+      confirmedCount += 1;
+    } else {
+      cancelledCount += 1;
+    }
+
+    const isoDate = formatVietnamIsoDate(reg.createdAt);
+    const bucket = dateBuckets.get(isoDate) ?? { confirmed: 0, cancelled: 0 };
+    if (reg.status === "CONFIRMED") {
+      bucket.confirmed += 1;
+    } else {
+      bucket.cancelled += 1;
+    }
+    dateBuckets.set(isoDate, bucket);
+  }
+
+  const registrationsByDate: DailyRegistrationStat[] = Array.from(
+    dateBuckets.entries(),
+  )
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([isoDate, counts]) => {
+      const [, month = "", day = ""] = isoDate.split("-");
+      return {
+        date: isoDate,
+        label: `${day}/${month}`,
+        confirmed: counts.confirmed,
+        cancelled: counts.cancelled,
+        total: counts.confirmed + counts.cancelled,
+      };
+    });
+
+  const formSchema = resolveEventFormSchema(event.formSchema);
+  const choiceFields = formSchema.fields.filter(
+    (field): field is ChoiceFormField =>
+      !field.isSystem && isChoiceFormField(field),
+  );
+
+  const confirmedAnswers = registrations
+    .filter((reg) => reg.status === "CONFIRMED")
+    .map((reg) => toAnswersRecord(reg.answers));
+
+  const categoricalStats: CategoricalFieldStat[] = choiceFields.map((field) => {
+    const optionCounts = new Map<string, number>();
+    for (const option of field.options) {
+      optionCounts.set(option.id, 0);
+    }
+
+    let answeredCount = 0;
+    for (const answers of confirmedAnswers) {
+      const val = answers[field.id];
+      if (field.type === "checkbox") {
+        if (Array.isArray(val)) {
+          const validIds = val.filter(
+            (item): item is string => typeof item === "string" && item.length > 0,
+          );
+          if (validIds.length > 0) {
+            answeredCount += 1;
+            for (const optId of validIds) {
+              optionCounts.set(optId, (optionCounts.get(optId) ?? 0) + 1);
+            }
+          }
+        }
+      } else if (typeof val === "string" && val.length > 0) {
+        answeredCount += 1;
+        optionCounts.set(val, (optionCounts.get(val) ?? 0) + 1);
+      }
+    }
+
+    const knownOptionIds = new Set(field.options.map((opt) => opt.id));
+    const options: CategoricalOptionStat[] = field.options.map((option) => {
+      const count = optionCounts.get(option.id) ?? 0;
+      const percentage =
+        answeredCount > 0 ? Math.round((count / answeredCount) * 100) : 0;
+      return {
+        optionId: option.id,
+        label: option.label,
+        count,
+        percentage,
+      };
+    });
+
+    // Preserve counts for any legacy option IDs if present
+    for (const [optId, count] of optionCounts.entries()) {
+      if (!knownOptionIds.has(optId) && count > 0) {
+        options.push({
+          optionId: optId,
+          label: optId,
+          count,
+          percentage:
+            answeredCount > 0 ? Math.round((count / answeredCount) * 100) : 0,
+        });
+      }
+    }
+
+    return {
+      fieldId: field.id,
+      label: field.label,
+      type: field.type,
+      answeredCount,
+      options,
+    };
+  });
+
+  const remainingSlots = computeRemainingSlots(event.capacity, confirmedCount);
+  const fillPercentage =
+    event.capacity > 0
+      ? Math.min(100, Math.round((confirmedCount / event.capacity) * 100))
+      : 0;
+  const registrationAvailability = computeRegistrationAvailability({
+    status: event.status,
+    registrationEnabled: event.registrationEnabled,
+    eventDate: event.eventDate,
+    capacity: event.capacity,
+    confirmedCount,
+  });
+
+  return {
+    eventId: event.id,
+    eventTitle: event.title,
+    eventSlug: event.slug,
+    status: event.status,
+    capacity: event.capacity,
+    confirmedCount,
+    cancelledCount,
+    totalRegistrations: confirmedCount + cancelledCount,
+    remainingSlots,
+    fillPercentage,
+    registrationAvailability,
+    registrationsByDate,
+    categoricalStats,
+  };
+}
+
+/**
+ * Lists registrations for an event with server-side search, status filter,
+ * dynamic JSONB answer filters, sorting, and optional pagination.
+ * Pass `{ paginate: false }` for Excel export across all matching rows.
+ */
+export async function listAdminEventRegistrations(
+  eventId: string,
+  rawQuery: Record<string, unknown>,
+  options: { paginate?: boolean; now?: Date } = {},
+): Promise<PaginatedAdminRegistrationsDto> {
+  if (!isValidUuid(eventId)) {
+    throw new AppError("EVENT_NOT_FOUND", "Không tìm thấy sự kiện.", 404);
+  }
+
+  const parsed = listAdminRegistrationsQuerySchema.safeParse(rawQuery);
+  if (!parsed.success) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "Tham số tìm kiếm hoặc lọc runner không hợp lệ.",
+      400,
+      formatZodFieldErrors(parsed.error),
+    );
+  }
+
+  const event = await db.event.findUnique({
+    where: { id: eventId },
+  });
+
+  if (!event) {
+    throw new AppError("EVENT_NOT_FOUND", "Không tìm thấy sự kiện.", 404);
+  }
+
+  const formSchema = resolveEventFormSchema(event.formSchema);
+  const customFields = formSchema.fields.filter((field) => !field.isSystem);
+
+  const [confirmedCount, cancelledCount] = await Promise.all([
+    db.registration.count({
+      where: { eventId: event.id, status: "CONFIRMED" },
+    }),
+    db.registration.count({
+      where: { eventId: event.id, status: "CANCELLED" },
+    }),
+  ]);
+
+  const { search, status, answerFilters, sortBy, sortOrder, page, pageSize } =
+    parsed.data;
+
+  const dynamicWhereClauses = buildDynamicAnswerWhereClauses(
+    customFields,
+    answerFilters,
+  );
+
+  const where: Prisma.RegistrationWhereInput = {
+    eventId: event.id,
+    ...(status !== "ALL" ? { status } : {}),
+    ...(search
+      ? {
+          OR: [
+            { fullName: { contains: search, mode: "insensitive" } },
+            { email: { contains: search, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+    ...(dynamicWhereClauses.length > 0 ? { AND: dynamicWhereClauses } : {}),
+  };
+
+  const orderBy: Prisma.RegistrationOrderByWithRelationInput[] =
+    sortBy === "fullName"
+      ? [{ fullName: sortOrder }, { createdAt: "desc" }, { id: "asc" }]
+      : sortBy === "email"
+        ? [{ email: sortOrder }, { createdAt: "desc" }, { id: "asc" }]
+        : sortBy === "status"
+          ? [{ status: sortOrder }, { createdAt: "desc" }, { id: "asc" }]
+          : [{ createdAt: sortOrder }, { id: "asc" }];
+
+  const shouldPaginate = options.paginate !== false;
+  const total = await db.registration.count({ where });
+  const totalPages = shouldPaginate
+    ? Math.max(1, Math.ceil(total / pageSize))
+    : 1;
+  const safePage = shouldPaginate ? Math.min(page, totalPages) : 1;
+  const skip = shouldPaginate ? (safePage - 1) * pageSize : 0;
+
+  const rows = await db.registration.findMany({
+    where,
+    orderBy,
+    ...(shouldPaginate ? { skip, take: pageSize } : {}),
+  });
+
+  const items: AdminRegistrationRowDto[] = rows.map((row, idx) => {
+    const answers = toAnswersRecord(row.answers);
+    const formattedAnswers: Record<string, string> = {};
+    for (const field of customFields) {
+      formattedAnswers[field.id] = formatDynamicAnswerDisplay(
+        field,
+        answers[field.id],
+      );
+    }
+
+    return {
+      id: row.id,
+      rowNumber: skip + idx + 1,
+      eventId: row.eventId,
+      fullName: row.fullName,
+      email: row.email,
+      status: row.status,
+      answers,
+      formattedAnswers,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  });
+
+  const remainingSlots = computeRemainingSlots(event.capacity, confirmedCount);
+  const registrationAvailability = computeRegistrationAvailability({
+    status: event.status,
+    registrationEnabled: event.registrationEnabled,
+    eventDate: event.eventDate,
+    capacity: event.capacity,
+    confirmedCount,
+  });
+
+  return {
+    event: {
+      id: event.id,
+      title: event.title,
+      slug: event.slug,
+      status: event.status,
+      capacity: event.capacity,
+      confirmedCount,
+      cancelledCount,
+      remainingSlots,
+      registrationEnabled: event.registrationEnabled,
+      registrationAvailability,
+    },
+    customFields,
+    items,
+    meta: {
+      page: safePage,
+      pageSize: shouldPaginate ? pageSize : Math.max(1, total),
+      total,
+      totalPages,
+    },
+  };
+}
+
+/**
+ * Loads a single registration detail scoped strictly to `eventId` (prevents cross-event IDOR).
+ */
+export async function getAdminRegistrationById(
+  eventId: string,
+  registrationId: string,
+): Promise<AdminRegistrationDetailDto> {
+  if (!isValidUuid(eventId)) {
+    throw new AppError("EVENT_NOT_FOUND", "Không tìm thấy sự kiện.", 404);
+  }
+  if (!isValidUuid(registrationId)) {
+    throw new AppError(
+      "REGISTRATION_NOT_FOUND",
+      "Không tìm thấy thông tin đăng ký runner.",
+      404,
+    );
+  }
+
+  const [event, registration] = await Promise.all([
+    db.event.findUnique({ where: { id: eventId } }),
+    db.registration.findFirst({
+      where: { id: registrationId, eventId },
+    }),
+  ]);
+
+  if (!event) {
+    throw new AppError("EVENT_NOT_FOUND", "Không tìm thấy sự kiện.", 404);
+  }
+  if (!registration) {
+    throw new AppError(
+      "REGISTRATION_NOT_FOUND",
+      "Không tìm thấy thông tin đăng ký runner.",
+      404,
+    );
+  }
+
+  const formSchema = resolveEventFormSchema(event.formSchema);
+  const customFields = formSchema.fields.filter((field) => !field.isSystem);
+  const answers = toAnswersRecord(registration.answers);
+
+  const fieldAnswers: AdminRegistrationDetailFieldAnswer[] = customFields.map(
+    (field) => ({
+      fieldId: field.id,
+      label: field.label,
+      type: field.type,
+      required: field.required,
+      rawValue: answers[field.id] ?? null,
+      displayValue: formatDynamicAnswerDisplay(field, answers[field.id]),
+    }),
+  );
+
+  return {
+    id: registration.id,
+    eventId: event.id,
+    eventTitle: event.title,
+    eventSlug: event.slug,
+    fullName: registration.fullName,
+    email: registration.email,
+    status: registration.status,
+    createdAt: registration.createdAt.toISOString(),
+    updatedAt: registration.updatedAt.toISOString(),
+    fieldAnswers,
+  };
+}
+
+/**
+ * Soft-cancels a runner registration inside PostgreSQL event-level lock (`FOR UPDATE`).
+ *
+ * Enforces Business Rules:
+ * - Never hard-deletes registrations (`status = CANCELLED` only).
+ * - Updates remaining slots cleanly without ever touching `events.registrationEnabled`.
+ * - Does not reopen manually closed or expired registration forms.
+ */
+export async function cancelAdminRegistration(
+  eventId: string,
+  registrationId: string,
+): Promise<CancelAdminRegistrationResult> {
+  if (!isValidUuid(registrationId)) {
+    throw new AppError(
+      "REGISTRATION_NOT_FOUND",
+      "Không tìm thấy thông tin đăng ký runner.",
+      404,
+    );
+  }
+
+  return withEventLock(eventId, async ({ tx, event, confirmedCount }) => {
+    const registration = await tx.registration.findFirst({
+      where: {
+        id: registrationId,
+        eventId: event.id,
+      },
+    });
+
+    if (!registration) {
+      throw new AppError(
+        "REGISTRATION_NOT_FOUND",
+        "Không tìm thấy thông tin đăng ký runner.",
+        404,
+      );
+    }
+
+    if (registration.status === "CANCELLED") {
+      throw new AppError(
+        "REGISTRATION_ALREADY_CANCELLED",
+        "Đăng ký này đã được hủy trước đó.",
+        409,
+      );
+    }
+
+    const updated = await tx.registration.update({
+      where: { id: registration.id },
+      data: {
+        status: "CANCELLED",
+      },
+    });
+
+    const nextConfirmedCount = Math.max(0, confirmedCount - 1);
+    const cancelledCount = await tx.registration.count({
+      where: {
+        eventId: event.id,
+        status: "CANCELLED",
+      },
+    });
+
+    const remainingSlots = computeRemainingSlots(
+      event.capacity,
+      nextConfirmedCount,
+    );
+    const registrationAvailability = computeRegistrationAvailability({
+      status: event.status,
+      registrationEnabled: event.registrationEnabled,
+      eventDate: event.eventDate,
+      capacity: event.capacity,
+      confirmedCount: nextConfirmedCount,
+    });
+
+    return {
+      registration: {
+        id: updated.id,
+        eventId: updated.eventId,
+        fullName: updated.fullName,
+        email: updated.email,
+        status: updated.status,
+        createdAt: updated.createdAt.toISOString(),
+        updatedAt: updated.updatedAt.toISOString(),
+      },
+      event: {
+        id: event.id,
+        title: event.title,
+        slug: event.slug,
+        status: event.status,
+        capacity: event.capacity,
+        confirmedCount: nextConfirmedCount,
+        cancelledCount,
+        remainingSlots,
+        registrationEnabled: event.registrationEnabled,
+        registrationAvailability,
+      },
+    };
+  });
+}
+
+/**
+ * Generates an `.xlsx` Buffer for all registrations matching the current
+ * search & filter parameters (ignoring pagination).
+ */
+export async function exportAdminEventRegistrationsExcel(
+  eventId: string,
+  rawQuery: Record<string, unknown>,
+  now: Date = new Date(),
+): Promise<{ buffer: Buffer; filename: string; exportedCount: number }> {
+  const result = await listAdminEventRegistrations(eventId, rawQuery, {
+    paginate: false,
+    now,
+  });
+
+  const buffer = await buildRegistrationsExcelBuffer({
+    eventTitle: result.event.title,
+    customFields: result.customFields,
+    rows: result.items.map((item) => ({
+      fullName: item.fullName,
+      email: item.email,
+      status: item.status,
+      answers: item.answers,
+      createdAt: item.createdAt,
+    })),
+  });
+
+  const filename = buildRegistrationsExportFilename(result.event.slug, now);
+
+  return {
+    buffer,
+    filename,
+    exportedCount: result.items.length,
+  };
+}
+
+export interface AdminDashboardData extends AdminDashboardSummary {
+  featuredEventStats: AdminEventStatsDto | null;
+}
+
+/**
+ * Loads global Admin Dashboard KPIs plus detailed registration statistics
+ * (daily trends & categorical breakdowns) for the featured event.
+ */
+export async function getAdminDashboardData(): Promise<AdminDashboardData> {
+  const summary = await getAdminDashboardSummary();
+  const featuredEventStats = summary.featuredEvent
+    ? await getAdminEventStats(summary.featuredEvent.id)
+    : null;
+
+  return {
+    ...summary,
+    featuredEventStats,
+  };
 }

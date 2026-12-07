@@ -5,6 +5,7 @@ import { isValidUuid, withEventLock } from "@/lib/event-lock";
 import {
   computeRegistrationAvailability,
   computeRemainingSlots,
+  slugifyEventTitle,
   type RegistrationAvailability,
 } from "@/lib/events";
 import { createDefaultFormSchema } from "@/lib/form-schema";
@@ -59,21 +60,15 @@ export interface AdminDashboardSummary {
 function toAdminEventDto(
   event: Event,
   confirmedCount: number,
-  now: Date = new Date(),
 ): AdminEventDto {
   const remainingSlots = computeRemainingSlots(event.capacity, confirmedCount);
-  const registrationAvailability = computeRegistrationAvailability(
-    {
-      status: event.status,
-      registrationEnabled: event.registrationEnabled,
-      eventDate: event.eventDate,
-      registrationOpenAt: event.registrationOpenAt,
-      registrationCloseAt: event.registrationCloseAt,
-      capacity: event.capacity,
-      confirmedCount,
-    },
-    now,
-  );
+  const registrationAvailability = computeRegistrationAvailability({
+    status: event.status,
+    registrationEnabled: event.registrationEnabled,
+    eventDate: event.eventDate,
+    capacity: event.capacity,
+    confirmedCount,
+  });
 
   return {
     id: event.id,
@@ -96,10 +91,7 @@ function toAdminEventDto(
     registeredCount: confirmedCount,
     remainingSlots,
     registrationAvailability,
-    hasIncompleteSchedule:
-      !event.eventDate ||
-      !event.registrationOpenAt ||
-      !event.registrationCloseAt,
+    hasIncompleteSchedule: !event.eventDate,
     createdAt: event.createdAt.toISOString(),
     updatedAt: event.updatedAt.toISOString(),
   };
@@ -114,30 +106,10 @@ function validateScheduleCompleteForPublish(event: Event): void {
     );
   }
 
-  if (
-    !event.eventDate ||
-    !event.registrationOpenAt ||
-    !event.registrationCloseAt
-  ) {
+  if (!event.eventDate) {
     throw new AppError(
       "INCOMPLETE_EVENT_SCHEDULE",
-      "Vui lòng nhập đầy đủ ngày chạy và thời gian mở/đóng đăng ký trước khi Publish.",
-      400,
-    );
-  }
-
-  if (event.registrationOpenAt.getTime() >= event.registrationCloseAt.getTime()) {
-    throw new AppError(
-      "INVALID_REGISTRATION_PERIOD",
-      "Thời gian mở đăng ký phải trước thời gian đóng đăng ký.",
-      400,
-    );
-  }
-
-  if (event.registrationCloseAt.getTime() > event.eventDate.getTime()) {
-    throw new AppError(
-      "INVALID_REGISTRATION_PERIOD",
-      "Thời gian đóng đăng ký không được sau thời gian diễn ra sự kiện.",
+      "Vui lòng nhập ngày và giờ diễn ra sự kiện trước khi Publish.",
       400,
     );
   }
@@ -197,9 +169,8 @@ export async function listAdminEvents(
         : [{ eventDate: { sort: sortOrder, nulls: "first" } }, { createdAt: "desc" }],
   });
 
-  const now = new Date();
   let mapped = rows.map((row) =>
-    toAdminEventDto(row, row._count.registrations, now),
+    toAdminEventDto(row, row._count.registrations),
   );
 
   if (registrationStatus !== "ALL") {
@@ -264,9 +235,8 @@ export async function getAdminDashboardSummary(): Promise<AdminDashboardSummary>
     orderBy: [{ eventDate: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }],
   });
 
-  const now = new Date();
   const events = rows.map((row) =>
-    toAdminEventDto(row, row._count.registrations, now),
+    toAdminEventDto(row, row._count.registrations),
   );
 
   const totalEvents = events.length;
@@ -295,6 +265,25 @@ export async function getAdminDashboardSummary(): Promise<AdminDashboardSummary>
   };
 }
 
+async function generateUniqueAutoSlug(title: string): Promise<string> {
+  const base = slugifyEventTitle(title) || "wave-event";
+  const cleanBase = base.length >= 3 ? base.slice(0, 105) : `${base}-run`;
+  let candidate = cleanBase;
+  let counter = 2;
+
+  while (true) {
+    const existing = await db.event.findUnique({
+      where: { slug: candidate },
+      select: { id: true },
+    });
+    if (!existing) {
+      return candidate;
+    }
+    candidate = `${cleanBase}-${counter}`;
+    counter += 1;
+  }
+}
+
 export async function createEvent(rawInput: unknown): Promise<AdminEventDto> {
   const parsed = createEventSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -306,18 +295,24 @@ export async function createEvent(rawInput: unknown): Promise<AdminEventDto> {
     );
   }
 
-  const existing = await db.event.findUnique({
-    where: { slug: parsed.data.slug },
-    select: { id: true },
-  });
+  let resolvedSlug: string;
+  if (parsed.data.slug) {
+    const existing = await db.event.findUnique({
+      where: { slug: parsed.data.slug },
+      select: { id: true },
+    });
 
-  if (existing) {
-    throw new AppError(
-      "DUPLICATE_SLUG",
-      "Slug này đã được sử dụng cho một sự kiện khác.",
-      409,
-      { slug: ["Slug này đã tồn tại. Vui lòng chọn slug khác."] },
-    );
+    if (existing) {
+      throw new AppError(
+        "DUPLICATE_SLUG",
+        "Slug này đã được sử dụng cho một sự kiện khác.",
+        409,
+        { slug: ["Slug này đã tồn tại. Vui lòng chọn slug khác."] },
+      );
+    }
+    resolvedSlug = parsed.data.slug;
+  } else {
+    resolvedSlug = await generateUniqueAutoSlug(parsed.data.title);
   }
 
   try {
@@ -325,15 +320,15 @@ export async function createEvent(rawInput: unknown): Promise<AdminEventDto> {
     const created = await db.event.create({
       data: {
         title: parsed.data.title,
-        slug: parsed.data.slug,
+        slug: resolvedSlug,
         description: parsed.data.description,
         location: parsed.data.location,
         eventDate: parsed.data.eventDate,
         capacity: parsed.data.capacity,
         status: "DRAFT",
         registrationEnabled: false,
-        registrationOpenAt: parsed.data.registrationOpenAt,
-        registrationCloseAt: parsed.data.registrationCloseAt,
+        registrationOpenAt: null,
+        registrationCloseAt: null,
         bannerUrl: parsed.data.bannerUrl,
         formSchema:
           createDefaultFormSchema() as unknown as Prisma.InputJsonValue,
@@ -428,8 +423,6 @@ export async function updateEvent(
           location: parsed.data.location,
           eventDate: parsed.data.eventDate,
           capacity: parsed.data.capacity,
-          registrationOpenAt: parsed.data.registrationOpenAt,
-          registrationCloseAt: parsed.data.registrationCloseAt,
           bannerUrl: parsed.data.bannerUrl,
         },
       });
@@ -587,18 +580,6 @@ export async function openRegistration(id: string): Promise<AdminEventDto> {
 
     validateScheduleCompleteForPublish(event);
 
-    const now = new Date();
-    if (
-      event.registrationCloseAt &&
-      now.getTime() > event.registrationCloseAt.getTime()
-    ) {
-      throw new AppError(
-        "REGISTRATION_PERIOD_EXPIRED",
-        "Đã quá thời hạn đóng đăng ký. Vui lòng cập nhật thời gian đăng ký trước khi mở lại.",
-        409,
-      );
-    }
-
     if (confirmedCount >= event.capacity) {
       throw new AppError(
         "EVENT_SOLD_OUT",
@@ -614,7 +595,7 @@ export async function openRegistration(id: string): Promise<AdminEventDto> {
       },
     });
 
-    return toAdminEventDto(updated, confirmedCount, now);
+    return toAdminEventDto(updated, confirmedCount);
   });
 }
 
@@ -646,8 +627,8 @@ export interface PublicEventSafeDto {
   description: string;
   location: string;
   eventDate: string;
-  registrationOpenAt: string;
-  registrationCloseAt: string;
+  registrationOpenAt: string | null;
+  registrationCloseAt: string | null;
   bannerUrl: string | null;
   status: "PUBLISHED" | "ARCHIVED";
   registrationAvailability: RegistrationAvailability;
@@ -685,7 +666,7 @@ export async function getPublicEventBySlug(
     return { kind: "draft" };
   }
 
-  if (!row.eventDate || !row.registrationOpenAt || !row.registrationCloseAt) {
+  if (!row.eventDate) {
     return { kind: "not_found" };
   }
 
@@ -693,8 +674,6 @@ export async function getPublicEventBySlug(
     status: row.status,
     registrationEnabled: row.registrationEnabled,
     eventDate: row.eventDate,
-    registrationOpenAt: row.registrationOpenAt,
-    registrationCloseAt: row.registrationCloseAt,
     capacity: row.capacity,
     confirmedCount: row._count.registrations,
   });
@@ -708,8 +687,12 @@ export async function getPublicEventBySlug(
       description: row.description,
       location: row.location,
       eventDate: row.eventDate.toISOString(),
-      registrationOpenAt: row.registrationOpenAt.toISOString(),
-      registrationCloseAt: row.registrationCloseAt.toISOString(),
+      registrationOpenAt: row.registrationOpenAt
+        ? row.registrationOpenAt.toISOString()
+        : null,
+      registrationCloseAt: row.registrationCloseAt
+        ? row.registrationCloseAt.toISOString()
+        : null,
       bannerUrl: row.bannerUrl,
       status: row.status,
       registrationAvailability,

@@ -129,25 +129,9 @@ describe.skipIf(!hasDevDatabase)(
         status: 409,
       } satisfies Partial<AppError>);
 
-      // 3. Open registration -> check NOT_OPEN / CLOSED by timestamp
-      await openRegistration(event.id);
-      await expect(
-        submitPublicRegistration(
-          slug,
-          {
-            values: {
-              full_name: "Early Runner",
-              email: "early@test.local",
-              [phoneField.id]: "0901234567",
-              [distanceField.id]: opt5k.id,
-            },
-          },
-          new Date("2025-12-01T00:00:00.000Z"),
-        ),
-      ).rejects.toMatchObject({
-        code: "REGISTRATION_NOT_OPEN",
-        status: 409,
-      } satisfies Partial<AppError>);
+      // 3. Open registration -> becomes immediately OPEN
+      const openedEvent = await openRegistration(event.id);
+      expect(openedEvent.registrationAvailability).toBe("OPEN");
 
       // 4. Reject unknown keys and honeypot spam
       await expect(

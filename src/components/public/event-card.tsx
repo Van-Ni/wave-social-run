@@ -63,7 +63,7 @@ export function EventCard({ event, className }: EventCardProps) {
                 className="mt-0.5 size-4 shrink-0 text-primary"
               />
               <span className="font-mono-tabular text-xs sm:text-sm">
-                {formatVietnamDateTime(event.eventDate)} (ICT)
+                {formatVietnamDateTime(event.eventDate)}
               </span>
             </div>
             <div className="flex items-start gap-2.5">

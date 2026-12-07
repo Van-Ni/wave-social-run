@@ -37,7 +37,7 @@ export default async function AdminEditEventPage({
     <div className="space-y-6">
       <AdminPageHeader
         title={`Chỉnh sửa · ${event.title}`}
-        description="Cập nhật thông tin sự kiện, thời gian đăng ký và giới hạn runner. Dữ liệu đăng ký và form_schema hiện có được giữ nguyên."
+        description="Cập nhật thông tin sự kiện, ngày giờ chạy và giới hạn runner. Dữ liệu đăng ký và form_schema hiện có được giữ nguyên."
         actions={
           <Button asChild variant="outline" size="sm">
             <Link href={`/admin/events/${event.id}`}>

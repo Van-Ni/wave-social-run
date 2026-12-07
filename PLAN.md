@@ -35,7 +35,7 @@ Không triển khai trong v1.0: Email Service, Resend, Image Storage, Upload Ima
 3. Admin đăng ký tài khoản bằng mã nội bộ (`ADMIN_SIGNUP_CODE`).
 4. Một email chỉ đăng ký một lần trong cùng sự kiện.
 5. Chỉ sự kiện `PUBLISHED` mới được đăng ký.
-6. Chỉ nhận đăng ký trong khoảng thời gian cho phép (`[registration_open_at, registration_close_at]`).
+6. Cổng đăng ký mở khi sự kiện `PUBLISHED` và Admin bấm **Mở đăng ký** (`registration_enabled = true`), đóng khi Admin bấm **Đóng đăng ký** hoặc tự động khóa khi hết suất (`SOLD_OUT`).
 7. Không cho đăng ký khi sự kiện bị đóng thủ công (`registration_enabled = false`).
 8. Không cho đăng ký khi hết suất (`confirmed_registrations >= capacity`).
 9. Không cho vượt capacity khi có nhiều concurrent requests.
@@ -70,14 +70,13 @@ Trạng thái khả dụng đăng ký (`NOT_OPEN` | `OPEN` | `SOLD_OUT` | `CLOSE
 remaining_slots = Math.max(0, event.capacity - confirmed_registrations);
 ```
 
-Thứ tự ưu tiên xác định `registration_availability` cho sự kiện `PUBLISHED` tại thời điểm hiện tại `now` (UTC):
+Thứ tự ưu tiên xác định `registration_availability` cho sự kiện `PUBLISHED`:
 
 1. Nếu `event.status !== "PUBLISHED"` -> **`CLOSED`**
-2. Nếu `event.registration_enabled === false` -> **`CLOSED`** _(đóng thủ công ưu tiên cao nhất; hủy runner không tự mở lại)_
-3. Nếu `now > event.registration_close_at` -> **`CLOSED`** _(hết hạn đăng ký; hủy runner không tự mở lại)_
-4. Nếu `now < event.registration_open_at` -> **`NOT_OPEN`**
-5. Nếu `confirmed_registrations >= event.capacity` -> **`SOLD_OUT`**
-6. Ngược lại -> **`OPEN`**
+2. Nếu `event.registration_enabled === false` -> **`CLOSED`** _(đóng thủ công; hủy runner không tự mở lại)_
+3. Nếu chưa thiết lập `event_date` -> **`CLOSED`**
+4. Nếu `confirmed_registrations >= event.capacity` -> **`SOLD_OUT`**
+5. Ngược lại -> **`OPEN`**
 
 ### 2.4 Quy tắc múi giờ (Timezone Policy)
 

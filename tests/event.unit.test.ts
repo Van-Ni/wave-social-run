@@ -60,12 +60,10 @@ describe("Phase 4 Event Management Unit Tests", () => {
       location: "ONUS Private Fitness, Da Nang",
       eventDate: "2026-12-20T05:30",
       capacity: 100,
-      registrationOpenAt: "2026-12-01T09:00",
-      registrationCloseAt: "2026-12-18T23:59",
       bannerUrl: "/images/wave-hero-banner.jpg",
     };
 
-    it("accepts valid event input", () => {
+    it("accepts valid event input without requiring open/close dates", () => {
       const res = createEventSchema.safeParse(validBase);
       expect(res.success).toBe(true);
     });
@@ -84,23 +82,6 @@ describe("Phase 4 Event Management Unit Tests", () => {
         createEventSchema.safeParse({ ...validBase, capacity: 12.5 }).success,
       ).toBe(false);
     });
-
-    it("rejects invalid registration period (open >= close or close > eventDate)", () => {
-      expect(
-        createEventSchema.safeParse({
-          ...validBase,
-          registrationOpenAt: "2026-12-19T10:00",
-          registrationCloseAt: "2026-12-18T10:00",
-        }).success,
-      ).toBe(false);
-
-      expect(
-        createEventSchema.safeParse({
-          ...validBase,
-          registrationCloseAt: "2026-12-20T06:00",
-        }).success,
-      ).toBe(false);
-    });
   });
 
   describe("computeRegistrationAvailability & remainingSlots", () => {
@@ -108,50 +89,33 @@ describe("Phase 4 Event Management Unit Tests", () => {
       status: "PUBLISHED" as const,
       registrationEnabled: true,
       eventDate: new Date("2026-12-20T05:30:00+07:00"),
-      registrationOpenAt: new Date("2026-12-10T09:00:00+07:00"),
-      registrationCloseAt: new Date("2026-12-19T23:59:00+07:00"),
       capacity: 100,
       confirmedCount: 50,
     };
 
-    it("computes CLOSED for DRAFT, ARCHIVED, disabled, missing schedule, or expired deadline", () => {
-      const mid = new Date("2026-12-15T10:00:00+07:00");
+    it("computes CLOSED for DRAFT, ARCHIVED, manually disabled, or missing eventDate", () => {
       expect(
-        computeRegistrationAvailability({ ...base, status: "DRAFT" }, mid),
+        computeRegistrationAvailability({ ...base, status: "DRAFT" }),
       ).toBe("CLOSED");
       expect(
-        computeRegistrationAvailability({ ...base, status: "ARCHIVED" }, mid),
+        computeRegistrationAvailability({ ...base, status: "ARCHIVED" }),
       ).toBe("CLOSED");
       expect(
-        computeRegistrationAvailability(
-          { ...base, registrationEnabled: false },
-          mid,
-        ),
+        computeRegistrationAvailability({
+          ...base,
+          registrationEnabled: false,
+        }),
       ).toBe("CLOSED");
       expect(
-        computeRegistrationAvailability({ ...base, eventDate: null }, mid),
-      ).toBe("CLOSED");
-      expect(
-        computeRegistrationAvailability(
-          base,
-          new Date("2026-12-20T00:00:00+07:00"),
-        ),
+        computeRegistrationAvailability({ ...base, eventDate: null }),
       ).toBe("CLOSED");
     });
 
-    it("computes NOT_OPEN, SOLD_OUT, OPEN and remaining slots accurately", () => {
+    it("computes SOLD_OUT, OPEN and remaining slots accurately", () => {
       expect(
-        computeRegistrationAvailability(
-          base,
-          new Date("2026-12-09T09:00:00+07:00"),
-        ),
-      ).toBe("NOT_OPEN");
-
-      const mid = new Date("2026-12-15T10:00:00+07:00");
-      expect(
-        computeRegistrationAvailability({ ...base, confirmedCount: 100 }, mid),
+        computeRegistrationAvailability({ ...base, confirmedCount: 100 }),
       ).toBe("SOLD_OUT");
-      expect(computeRegistrationAvailability(base, mid)).toBe("OPEN");
+      expect(computeRegistrationAvailability(base)).toBe("OPEN");
 
       expect(computeRemainingSlots(100, 78)).toBe(22);
       expect(computeRemainingSlots(100, 120)).toBe(0);

@@ -108,12 +108,18 @@ export default async function AdminDashboardPage() {
               </CardTitle>
               <p className="font-mono-tabular text-xs text-muted-foreground">
                 {featuredEvent.eventDate
-                  ? `${formatVietnamDateTime(featuredEvent.eventDate)} (ICT)`
+                  ? formatVietnamDateTime(featuredEvent.eventDate)
                   : "Chưa thiết lập ngày chạy"}{" "}
                 · {featuredEvent.location}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/admin/events/${featuredEvent.id}/registrations`}>
+                  <Users className="size-4" />
+                  Runners
+                </Link>
+              </Button>
               <Button asChild variant="outline" size="sm">
                 <Link href={`/admin/events/${featuredEvent.id}/form`}>
                   <FileSliders className="size-4" />
@@ -175,7 +181,7 @@ export default async function AdminDashboardPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Sự kiện</TableHead>
-                  <TableHead>Ngày chạy (ICT)</TableHead>
+                  <TableHead>Ngày chạy</TableHead>
                   <TableHead>Trạng thái</TableHead>
                   <TableHead>Đăng ký</TableHead>
                   <TableHead className="text-right">Suất</TableHead>

@@ -1,6 +1,12 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Lock, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import { useState, type DragEvent } from "react";
+import {
+  GripVertical,
+  Lock,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -29,18 +35,10 @@ import {
   type FormFieldOption,
   type FormFieldType,
 } from "@/lib/form-schema";
-
-export interface FieldLockState {
-  isExistingSavedField: boolean;
-  hasRegistrations: boolean;
-  totalRegistrations: number;
-  answeredCount: number;
-  usedOptionIds: string[];
-}
+import { cn } from "@/lib/utils";
 
 interface FormFieldInspectorProps {
   field: FormField;
-  lockState: FieldLockState;
   onChange: (updated: FormField) => void;
 }
 
@@ -60,35 +58,16 @@ function parseOptionalNumber(raw: string): number | undefined {
 
 export function FormFieldInspector({
   field,
-  lockState,
   onChange,
 }: FormFieldInspectorProps) {
   const meta = FIELD_TYPE_META[field.type];
-  const hasAnswers = lockState.answeredCount > 0;
-  const usedOptionSet = new Set(lockState.usedOptionIds);
 
-  const isTypeLocked =
-    field.isSystem ||
-    (lockState.hasRegistrations && lockState.isExistingSavedField);
-
-  const isLabelLocked = !field.isSystem && hasAnswers;
-
-  const isRequiredLocked =
-    field.isSystem ||
-    (lockState.hasRegistrations && !lockState.isExistingSavedField) ||
-    (lockState.hasRegistrations &&
-      !field.required &&
-      lockState.answeredCount < lockState.totalRegistrations);
+  const isTypeLocked = field.isSystem;
+  const isRequiredLocked = field.isSystem;
 
   const requiredLockReason = field.isSystem
     ? "Trường hệ thống luôn bắt buộc nhập."
-    : lockState.hasRegistrations && !lockState.isExistingSavedField
-      ? "Sự kiện đã có runner đăng ký: câu hỏi mới chỉ có thể để tùy chọn (optional)."
-      : lockState.hasRegistrations &&
-          !field.required &&
-          lockState.answeredCount < lockState.totalRegistrations
-        ? "Không thể chuyển thành bắt buộc vì dữ liệu cũ chưa có đủ câu trả lời."
-        : null;
+    : null;
 
   function handleOptionsUpdate(nextOptions: FormFieldOption[]) {
     if (!isChoiceFormField(field)) return;
@@ -115,21 +94,74 @@ export function FormFieldInspector({
 
   function handleDeleteOption(optionId: string) {
     if (!isChoiceFormField(field)) return;
-    if (field.options.length <= 1 || usedOptionSet.has(optionId)) return;
+    if (field.options.length <= 1) return;
     handleOptionsUpdate(field.options.filter((opt) => opt.id !== optionId));
   }
 
-  function handleMoveOption(index: number, direction: -1 | 1) {
-    if (!isChoiceFormField(field)) return;
-    const target = index + direction;
-    if (target < 0 || target >= field.options.length) return;
-    const copy = [...field.options];
-    const currentItem = copy[index];
-    const targetItem = copy[target];
-    if (!currentItem || !targetItem) return;
-    copy[index] = targetItem;
-    copy[target] = currentItem;
-    handleOptionsUpdate(copy);
+  const [dragHandleOptionId, setDragHandleOptionId] = useState<string | null>(
+    null,
+  );
+  const [draggedOptionId, setDraggedOptionId] = useState<string | null>(null);
+  const [dropOptionId, setDropOptionId] = useState<string | null>(null);
+
+  function clearOptionDragState() {
+    setDragHandleOptionId(null);
+    setDraggedOptionId(null);
+    setDropOptionId(null);
+  }
+
+  function handleOptionDragStart(
+    event: DragEvent<HTMLDivElement>,
+    optionId: string,
+  ) {
+    setDraggedOptionId(optionId);
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", optionId);
+  }
+
+  function handleOptionDragOver(
+    event: DragEvent<HTMLDivElement>,
+    targetOptionId: string,
+  ) {
+    if (!draggedOptionId || draggedOptionId === targetOptionId) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    if (dropOptionId !== targetOptionId) {
+      setDropOptionId(targetOptionId);
+    }
+  }
+
+  function handleOptionDrop(
+    event: DragEvent<HTMLDivElement>,
+    targetOptionId: string,
+  ) {
+    event.preventDefault();
+    if (!isChoiceFormField(field)) {
+      clearOptionDragState();
+      return;
+    }
+
+    const sourceId =
+      draggedOptionId ?? event.dataTransfer.getData("text/plain");
+    if (!sourceId || sourceId === targetOptionId) {
+      clearOptionDragState();
+      return;
+    }
+
+    const fromIndex = field.options.findIndex((opt) => opt.id === sourceId);
+    const toIndex = field.options.findIndex((opt) => opt.id === targetOptionId);
+    if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) {
+      clearOptionDragState();
+      return;
+    }
+
+    const next = [...field.options];
+    const [moved] = next.splice(fromIndex, 1);
+    if (moved) {
+      next.splice(toIndex, 0, moved);
+      handleOptionsUpdate(next);
+    }
+    clearOptionDragState();
   }
 
   return (
@@ -153,55 +185,18 @@ export function FormFieldInspector({
               {meta.shortLabel}
             </Badge>
           )}
-          {hasAnswers ? (
-            <Badge
-              variant="outline"
-              className="border-amber-300 bg-amber-50 text-[11px] text-amber-800"
-            >
-              <Lock className="mr-1 size-3" aria-hidden="true" />
-              {lockState.answeredCount} câu trả lời
-            </Badge>
-          ) : null}
         </div>
       </div>
 
-      {field.isSystem ? (
-        <div className="rounded-md border border-primary/20 bg-[var(--wave-tide-soft)] px-3 py-2.5 text-xs text-foreground">
-          Trường hệ thống được lưu ở cột riêng của bảng{" "}
-          <code className="font-mono-tabular font-semibold">registrations</code>{" "}
-          và không nhân bản trong <code className="font-mono-tabular">answers</code>.
-          Bạn có thể chỉnh tiêu đề, mô tả, placeholder và thứ tự hiển thị.
-        </div>
-      ) : null}
-
-      {hasAnswers ? (
-        <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
-          <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <p>
-            Câu hỏi này đã có dữ liệu runner. Tiêu đề, loại câu hỏi và các phương
-            án đã được chọn bị khóa để bảo toàn tính chính xác của dữ liệu cũ.
-          </p>
-        </div>
-      ) : null}
-
       {/* Question label */}
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <Label htmlFor={`inspector-label-${field.id}`} className="text-xs font-semibold">
-            Tiêu đề câu hỏi <span className="text-destructive">*</span>
-          </Label>
-          {isLabelLocked ? (
-            <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-              <Lock className="size-3" aria-hidden="true" />
-              Đã khóa
-            </span>
-          ) : null}
-        </div>
+        <Label htmlFor={`inspector-label-${field.id}`} className="text-xs font-semibold">
+          Tiêu đề câu hỏi <span className="text-destructive">*</span>
+        </Label>
         <Input
           id={`inspector-label-${field.id}`}
           value={field.label}
           maxLength={MAX_FIELD_LABEL_LENGTH}
-          disabled={isLabelLocked}
           placeholder="Nhập câu hỏi hiển thị cho runner..."
           onChange={(event) =>
             onChange({ ...field, label: event.target.value })
@@ -343,21 +338,50 @@ export function FormFieldInspector({
 
           <div className="space-y-2">
             {field.options.map((option, index) => {
-              const isOptionUsed = usedOptionSet.has(option.id);
               const isBlank = option.label.trim().length === 0;
+              const isDraggingOption = draggedOptionId === option.id;
+              const isDropTargetOption =
+                dropOptionId === option.id && draggedOptionId !== option.id;
               return (
                 <div
                   key={option.id}
-                  className="flex items-center gap-1.5 rounded-md border border-border bg-background p-1.5"
+                  draggable={
+                    field.options.length > 1 &&
+                    dragHandleOptionId === option.id
+                  }
+                  onDragStart={(event) => handleOptionDragStart(event, option.id)}
+                  onDragOver={(event) => handleOptionDragOver(event, option.id)}
+                  onDrop={(event) => handleOptionDrop(event, option.id)}
+                  onDragEnd={clearOptionDragState}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-md border bg-background p-1.5 transition-colors",
+                    isDropTargetOption
+                      ? "border-primary bg-[var(--wave-tide-soft)]/50"
+                      : "border-border",
+                    isDraggingOption && "opacity-45",
+                  )}
                 >
-                  <span className="font-mono-tabular w-5 text-center text-[11px] font-semibold text-muted-foreground">
+                  <span
+                    title="Kéo để sắp xếp lại lựa chọn"
+                    aria-hidden="true"
+                    onPointerDown={() => setDragHandleOptionId(option.id)}
+                    onPointerUp={() => setDragHandleOptionId(null)}
+                    className={cn(
+                      "flex shrink-0 items-center text-muted-foreground/60",
+                      field.options.length > 1
+                        ? "cursor-grab hover:text-foreground active:cursor-grabbing"
+                        : "opacity-30",
+                    )}
+                  >
+                    <GripVertical className="size-3.5" />
+                  </span>
+                  <span className="font-mono-tabular w-4 text-center text-[11px] font-semibold text-muted-foreground">
                     {index + 1}
                   </span>
                   <div className="min-w-0 flex-1">
                     <Input
                       value={option.label}
                       maxLength={MAX_OPTION_LABEL_LENGTH}
-                      disabled={isOptionUsed}
                       aria-label={`Lựa chọn ${index + 1}`}
                       aria-invalid={isBlank}
                       placeholder="Nhập nội dung lựa chọn..."
@@ -371,45 +395,17 @@ export function FormFieldInspector({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-7 shrink-0"
-                    disabled={index === 0}
-                    aria-label="Di chuyển lựa chọn lên"
-                    onClick={() => handleMoveOption(index, -1)}
-                  >
-                    <ArrowUp className="size-3.5" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-7 shrink-0"
-                    disabled={index === field.options.length - 1}
-                    aria-label="Di chuyển lựa chọn xuống"
-                    onClick={() => handleMoveOption(index, 1)}
-                  >
-                    <ArrowDown className="size-3.5" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
                     className="size-7 shrink-0 text-destructive hover:text-destructive"
-                    disabled={field.options.length <= 1 || isOptionUsed}
+                    disabled={field.options.length <= 1}
                     title={
-                      isOptionUsed
-                        ? "Không thể xóa vì đã có runner chọn phương án này"
-                        : field.options.length <= 1
-                          ? "Phải có ít nhất 1 lựa chọn"
-                          : "Xóa lựa chọn"
+                      field.options.length <= 1
+                        ? "Phải có ít nhất 1 lựa chọn"
+                        : "Xóa lựa chọn"
                     }
                     aria-label="Xóa lựa chọn"
                     onClick={() => handleDeleteOption(option.id)}
                   >
-                    {isOptionUsed ? (
-                      <Lock className="size-3.5 text-amber-600" />
-                    ) : (
-                      <Trash2 className="size-3.5" />
-                    )}
+                    <Trash2 className="size-3.5" />
                   </Button>
                 </div>
               );

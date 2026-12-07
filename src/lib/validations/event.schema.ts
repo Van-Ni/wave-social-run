@@ -64,50 +64,19 @@ const baseEventFields = {
     .int("Số lượng tối đa phải là số nguyên.")
     .min(1, "Số lượng tối đa phải lớn hơn 0.")
     .max(100000, "Số lượng tối đa không hợp lệ."),
-  registrationOpenAt: dateTimeFieldSchema,
-  registrationCloseAt: dateTimeFieldSchema,
   bannerUrl: optionalBannerUrlSchema,
 };
 
-function refineEventSchedule(
-  data: {
-    eventDate: Date;
-    registrationOpenAt: Date;
-    registrationCloseAt: Date;
-  },
-  ctx: z.RefinementCtx,
-): void {
-  if (data.registrationOpenAt.getTime() >= data.registrationCloseAt.getTime()) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["registrationCloseAt"],
-      message: "Thời gian đóng đăng ký phải sau thời gian mở đăng ký.",
-    });
-  }
+export const createEventSchema = z.object({
+  ...baseEventFields,
+  slug: eventSlugSchema.optional(),
+  registrationEnabled: z.boolean().optional().default(false),
+});
 
-  if (data.registrationCloseAt.getTime() > data.eventDate.getTime()) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["registrationCloseAt"],
-      message: "Thời gian đóng đăng ký không được sau thời gian diễn ra sự kiện.",
-    });
-  }
-}
-
-export const createEventSchema = z
-  .object({
-    ...baseEventFields,
-    slug: eventSlugSchema,
-    registrationEnabled: z.boolean().optional().default(false),
-  })
-  .superRefine(refineEventSchedule);
-
-export const updateEventSchema = z
-  .object({
-    ...baseEventFields,
-    slug: eventSlugSchema.optional(),
-  })
-  .superRefine(refineEventSchedule);
+export const updateEventSchema = z.object({
+  ...baseEventFields,
+  slug: eventSlugSchema.optional(),
+});
 
 export const listAdminEventsQuerySchema = z.object({
   search: z.string().trim().max(120).optional().default(""),

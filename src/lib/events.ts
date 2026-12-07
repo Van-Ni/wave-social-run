@@ -10,19 +10,21 @@ export interface RegistrationAvailabilityInput {
   status: EventStatus;
   registrationEnabled: boolean;
   eventDate: Date | null;
-  registrationOpenAt: Date | null;
-  registrationCloseAt: Date | null;
+  registrationOpenAt?: Date | null;
+  registrationCloseAt?: Date | null;
   capacity: number;
   confirmedCount: number;
 }
 
 /**
  * Pure reusable calculation for Registration Availability derived strictly
- * from persisted database fields and current server time (UTC).
+ * from persisted database fields:
+ * - OPEN when PUBLISHED, manually enabled, has eventDate, and slots remain
+ * - SOLD_OUT when confirmedCount >= capacity
+ * - CLOSED otherwise (DRAFT, ARCHIVED, manually closed, or missing eventDate)
  */
 export function computeRegistrationAvailability(
   input: RegistrationAvailabilityInput,
-  now: Date = new Date(),
 ): RegistrationAvailability {
   if (input.status !== "PUBLISHED") {
     return "CLOSED";
@@ -32,20 +34,8 @@ export function computeRegistrationAvailability(
     return "CLOSED";
   }
 
-  if (
-    !input.eventDate ||
-    !input.registrationOpenAt ||
-    !input.registrationCloseAt
-  ) {
+  if (!input.eventDate) {
     return "CLOSED";
-  }
-
-  if (now.getTime() > input.registrationCloseAt.getTime()) {
-    return "CLOSED";
-  }
-
-  if (now.getTime() < input.registrationOpenAt.getTime()) {
-    return "NOT_OPEN";
   }
 
   if (input.confirmedCount >= input.capacity) {

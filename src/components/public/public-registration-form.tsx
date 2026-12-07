@@ -6,7 +6,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
   Calendar,
-  CalendarClock,
   CheckCircle2,
   ExternalLink,
   Lock,
@@ -55,9 +54,10 @@ export function PublicRegistrationForm({
   const { locale } = useLandingLocale();
   const isEn = locale === "en";
 
-  const [availability, setAvailability] = useState<RegistrationAvailability>(
-    event.registrationAvailability,
-  );
+  const [availabilityOverride, setAvailabilityOverride] =
+    useState<RegistrationAvailability | null>(null);
+  const availability = availabilityOverride ?? event.registrationAvailability;
+  const isFormLocked = availability !== "OPEN";
   const [values, setValues] = useState<DynamicFormValues>({});
   const [honeypot, setHoneypot] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -68,6 +68,7 @@ export function PublicRegistrationForm({
   const submittingRef = useRef(false);
 
   function handleFieldChange(fieldId: string, value: FormAnswerValue) {
+    if (isFormLocked) return;
     setValues((prev) => ({ ...prev, [fieldId]: value }));
     setFieldErrors((prev) => {
       if (!prev[fieldId]) return prev;
@@ -82,7 +83,7 @@ export function PublicRegistrationForm({
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (submittingRef.current || submitting) return;
+    if (isFormLocked || submittingRef.current || submitting) return;
 
     setFormBannerError(null);
 
@@ -125,19 +126,14 @@ export function PublicRegistrationForm({
             ? "Could not complete registration. Your answers are preserved — please try again."
             : "Không thể gửi đăng ký lúc này. Thông tin bạn nhập vẫn được giữ nguyên, vui lòng thử lại.");
 
-        // Live state sync if event became SOLD_OUT / CLOSED / NOT_OPEN right before submit
+        // Live state sync if event became SOLD_OUT or CLOSED right before submit
         if (code === "SOLD_OUT") {
-          setAvailability("SOLD_OUT");
+          setAvailabilityOverride("SOLD_OUT");
           router.refresh();
           return;
         }
         if (code === "REGISTRATION_CLOSED") {
-          setAvailability("CLOSED");
-          router.refresh();
-          return;
-        }
-        if (code === "REGISTRATION_NOT_OPEN") {
-          setAvailability("NOT_OPEN");
+          setAvailabilityOverride("CLOSED");
           router.refresh();
           return;
         }
@@ -184,7 +180,7 @@ export function PublicRegistrationForm({
             {event.title}
           </CardTitle>
           <p className="font-mono-tabular text-xs text-muted-foreground">
-            {formatVietnamDateTime(event.eventDate)} (ICT) · {event.location}
+            {formatVietnamDateTime(event.eventDate)} · {event.location}
           </p>
         </div>
       </CardHeader>
@@ -232,7 +228,7 @@ export function PublicRegistrationForm({
                 </p>
                 <p className="font-mono-tabular flex items-center gap-1.5 text-muted-foreground">
                   <Calendar className="size-3.5 shrink-0 text-primary" />
-                  {formatVietnamDateTime(receipt.eventDate)} (ICT)
+                  {formatVietnamDateTime(receipt.eventDate)}
                 </p>
                 <p className="flex items-start gap-1.5 text-muted-foreground">
                   <MapPin className="mt-0.5 size-3.5 shrink-0 text-primary" />
@@ -260,117 +256,70 @@ export function PublicRegistrationForm({
                 </Button>
               </div>
             </motion.div>
-          ) : availability === "SOLD_OUT" ? (
-            <motion.div
-              key="state-sold-out"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: WAVE_EASE }}
-              className="space-y-4 py-4 text-center"
-            >
-              <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-[var(--status-soldout-bg)] text-[var(--status-soldout-fg)]">
-                <TicketX className="size-6" aria-hidden="true" />
-              </div>
-              <div className="space-y-1.5">
-                <h3 className="text-lg font-bold uppercase tracking-tight text-foreground">
-                  {isEn ? "Sold Out" : "Sự kiện đã đủ suất"}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {isEn
-                    ? "All spots for this Social Run have been filled. Follow @wave.justwave for the next monthly run!"
-                    : "Kỳ Social Run này đã đạt đủ số lượng runner tối đa. Hãy theo dõi @wave.justwave để cập nhật kỳ chạy tiếp theo nhé!"}
-                </p>
-              </div>
-              <Button asChild variant="outline">
-                <a
-                  href={WAVE_BRAND.social.instagram.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Instagram @wave.justwave
-                  <ExternalLink className="size-4" />
-                </a>
-              </Button>
-            </motion.div>
-          ) : availability === "NOT_OPEN" ? (
-            <motion.div
-              key="state-not-open"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: WAVE_EASE }}
-              className="space-y-4 py-4 text-center"
-            >
-              <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-[var(--status-notopen-bg)] text-[var(--status-notopen-fg)]">
-                <CalendarClock className="size-6" aria-hidden="true" />
-              </div>
-              <div className="space-y-1.5">
-                <h3 className="text-lg font-bold uppercase tracking-tight text-foreground">
-                  {isEn ? "Registration Opening Soon" : "Cổng đăng ký sắp mở"}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {isEn ? "Registration opens at " : "Cổng đăng ký sẽ mở vào lúc "}
-                  <strong className="font-mono-tabular text-foreground">
-                    {formatVietnamDateTime(event.registrationOpenAt)} (ICT)
-                  </strong>
-                  .
-                </p>
-              </div>
-              <Button asChild variant="outline">
-                <a
-                  href={WAVE_BRAND.social.instagram.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {isEn ? "Get updates on Instagram" : "Nhận thông báo trên Instagram"}
-                  <ExternalLink className="size-4" />
-                </a>
-              </Button>
-            </motion.div>
-          ) : availability === "CLOSED" ? (
-            <motion.div
-              key="state-closed"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: WAVE_EASE }}
-              className="space-y-4 py-4 text-center"
-            >
-              <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-[var(--status-closed-bg)] text-[var(--status-closed-fg)]">
-                <Lock className="size-5" aria-hidden="true" />
-              </div>
-              <div className="space-y-1.5">
-                <h3 className="text-lg font-bold uppercase tracking-tight text-foreground">
-                  {isEn ? "Registration Closed" : "Cổng đăng ký đã đóng"}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {isEn
-                    ? "Registration for this Social Run is currently closed. Follow WAVE for upcoming monthly sessions."
-                    : "Cổng đăng ký của kỳ chạy này hiện đã đóng. Hẹn gặp bạn ở các buổi WAVE Social Run sắp tới!"}
-                </p>
-              </div>
-              <Button asChild variant="outline">
-                <a
-                  href={WAVE_BRAND.social.instagram.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Instagram @wave.justwave
-                  <ExternalLink className="size-4" />
-                </a>
-              </Button>
-            </motion.div>
           ) : (
             <motion.div
-              key="state-open"
+              key={`state-form-${availability}`}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.28, ease: WAVE_EASE }}
-              className="space-y-4"
+              className="space-y-5"
             >
-              {formBannerError ? (
+              {isFormLocked ? (
+                <div
+                  role="status"
+                  className={
+                    availability === "SOLD_OUT"
+                      ? "rounded-lg border border-[var(--status-soldout-border)] bg-[var(--status-soldout-bg)] p-4 text-[var(--status-soldout-fg)]"
+                      : "rounded-lg border border-[var(--status-closed-border)] bg-[var(--status-closed-bg)] p-4 text-[var(--status-closed-fg)]"
+                  }
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5 shrink-0">
+                      {availability === "SOLD_OUT" ? (
+                        <TicketX className="size-5" aria-hidden="true" />
+                      ) : (
+                        <Lock className="size-5" aria-hidden="true" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <h3 className="text-sm font-bold uppercase tracking-tight">
+                        {availability === "SOLD_OUT"
+                          ? isEn
+                            ? "Sold Out"
+                            : "Sự kiện đã đủ suất"
+                          : isEn
+                            ? "Registration Currently Closed"
+                            : "Cổng đăng ký đang đóng"}
+                      </h3>
+                      <p className="text-xs leading-relaxed opacity-90">
+                        {availability === "SOLD_OUT"
+                          ? isEn
+                            ? "All spots for this Social Run have been filled. The form below is locked for preview only."
+                            : "Kỳ Social Run này đã đạt đủ số lượng runner tối đa. Biểu mẫu bên dưới hiện chỉ để xem trước và chưa thể nhập."
+                          : isEn
+                            ? "Registration for this Social Run is currently closed. You can preview the form below while registration is locked."
+                            : "Cổng đăng ký cho kỳ chạy này hiện đang đóng. Bạn có thể xem trước biểu mẫu bên dưới và theo dõi @wave.justwave để cập nhật thời điểm mở cổng."}
+                      </p>
+                      <div className="pt-1">
+                        <a
+                          href={WAVE_BRAND.social.instagram.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-4 hover:opacity-80"
+                        >
+                          {isEn
+                            ? "Follow @wave.justwave for updates"
+                            : "Theo dõi @wave.justwave để nhận thông báo"}
+                          <ExternalLink className="size-3.5" />
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              {!isFormLocked && formBannerError ? (
                 <div
                   role="alert"
                   className="flex items-start gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-3 text-xs font-medium text-destructive"
@@ -384,30 +333,60 @@ export function PublicRegistrationForm({
               ) : null}
 
               {/* Hidden anti-spam honeypot field */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
-              >
-                <label htmlFor={`${idPrefix}-website`}>Website</label>
-                <input
-                  id={`${idPrefix}-website`}
-                  name="website"
-                  type="text"
-                  tabIndex={-1}
-                  autoComplete="off"
-                  value={honeypot}
-                  onChange={(e) => setHoneypot(e.target.value)}
-                />
-              </div>
+              {!isFormLocked ? (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
+                >
+                  <label htmlFor={`${idPrefix}-website`}>Website</label>
+                  <input
+                    id={`${idPrefix}-website`}
+                    name="website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                  />
+                </div>
+              ) : null}
 
               <DynamicFormRenderer
                 schema={event.formSchema}
                 values={values}
-                errors={fieldErrors}
+                errors={isFormLocked ? {} : fieldErrors}
+                disabled={isFormLocked}
                 submitting={submitting}
                 onChange={handleFieldChange}
                 onSubmit={handleSubmit}
                 submitLabel={isEn ? "Register Now" : "Đăng ký tham gia"}
+                showSubmitButton={!isFormLocked}
+                footerSlot={
+                  isFormLocked ? (
+                    <div className="pt-2">
+                      <Button
+                        type="button"
+                        size="lg"
+                        disabled
+                        className="h-12 w-full text-sm font-bold"
+                      >
+                        {availability === "SOLD_OUT" ? (
+                          <>
+                            <TicketX className="size-4" aria-hidden="true" />
+                            {isEn ? "Sold Out" : "Sự kiện đã đủ suất"}
+                          </>
+                        ) : (
+                          <>
+                            <Lock className="size-4" aria-hidden="true" />
+                            {isEn
+                              ? "Registration Currently Closed"
+                              : "Cổng đăng ký đang đóng"}
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  ) : undefined
+                }
                 idPrefix={idPrefix}
               />
             </motion.div>

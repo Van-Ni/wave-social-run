@@ -29,7 +29,7 @@ const AVAILABILITY_CONFIG: Record<
       "border-[var(--status-soldout-border)] bg-[var(--status-soldout-bg)] text-[var(--status-soldout-fg)]",
   },
   CLOSED: {
-    label: "Đã đóng đăng ký",
+    label: "Đang đóng đăng ký",
     dotClass: "bg-[var(--status-closed-fg)]",
     className:
       "border-[var(--status-closed-border)] bg-[var(--status-closed-bg)] text-[var(--status-closed-fg)]",

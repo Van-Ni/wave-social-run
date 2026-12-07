@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, AlertTriangle, Loader2, Lock, Save } from "lucide-react";
+import { AlertCircle, AlertTriangle, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,6 @@ import {
   formatVietnamDateTimeInput,
   formatVietnamTimeInput,
 } from "@/lib/date";
-import { slugifyEventTitle } from "@/lib/events";
 import {
   createEventSchema,
   updateEventSchema,
@@ -40,11 +39,8 @@ interface AdminEventFormProps {
 export function AdminEventForm({ mode, event }: AdminEventFormProps) {
   const router = useRouter();
   const isEdit = mode === "edit" && Boolean(event);
-  const isSlugLocked = isEdit && event?.status !== "DRAFT";
 
   const [title, setTitle] = useState(event?.title ?? "");
-  const [slug, setSlug] = useState(event?.slug ?? "");
-  const [slugTouched, setSlugTouched] = useState(isEdit);
   const [description, setDescription] = useState(event?.description ?? "");
   const [location, setLocation] = useState(event?.location ?? "");
   const [eventDatePart, setEventDatePart] = useState(
@@ -57,12 +53,6 @@ export function AdminEventForm({ mode, event }: AdminEventFormProps) {
   const [capacity, setCapacity] = useState(
     event ? String(event.capacity) : "100",
   );
-  const [registrationOpenAt, setRegistrationOpenAt] = useState(
-    formatVietnamDateTimeInput(event?.registrationOpenAt),
-  );
-  const [registrationCloseAt, setRegistrationCloseAt] = useState(
-    formatVietnamDateTimeInput(event?.registrationCloseAt),
-  );
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -73,26 +63,16 @@ export function AdminEventForm({ mode, event }: AdminEventFormProps) {
     unknown
   > | null>(null);
 
-  function handleTitleChange(nextTitle: string) {
-    setTitle(nextTitle);
-    if (!slugTouched && !isSlugLocked) {
-      setSlug(slugifyEventTitle(nextTitle));
-    }
-  }
-
   function buildRawPayload(): Record<string, unknown> {
     const combinedEventDate =
       eventDatePart && eventTimePart ? `${eventDatePart}T${eventTimePart}` : "";
 
     return {
       title,
-      ...(isSlugLocked ? {} : { slug }),
       description,
       location,
       eventDate: combinedEventDate,
       capacity,
-      registrationOpenAt,
-      registrationCloseAt,
       bannerUrl,
       ...(!isEdit ? { registrationEnabled: false } : {}),
     };
@@ -214,11 +194,7 @@ export function AdminEventForm({ mode, event }: AdminEventFormProps) {
       const capacityChanged = Number(capacity) !== event.capacity;
       const scheduleChanged =
         `${eventDatePart}T${eventTimePart}` !==
-          formatVietnamDateTimeInput(event.eventDate) ||
-        registrationOpenAt !==
-          formatVietnamDateTimeInput(event.registrationOpenAt) ||
-        registrationCloseAt !==
-          formatVietnamDateTimeInput(event.registrationCloseAt);
+        formatVietnamDateTimeInput(event.eventDate);
 
       if (capacityChanged || scheduleChanged) {
         setPendingPayload(payload);
@@ -247,9 +223,8 @@ export function AdminEventForm({ mode, event }: AdminEventFormProps) {
                 Sự kiện vừa được sao chép — cần thiết lập thời gian mới
               </p>
               <p className="mt-0.5 text-xs opacity-90">
-                Hệ thống không tái sử dụng lịch chạy và thời gian đăng ký cũ.
-                Hãy nhập ngày chạy, thời gian mở/đóng đăng ký mới rồi lưu lại
-                trước khi Publish.
+                Hệ thống không tái sử dụng ngày giờ chạy cũ. Hãy nhập ngày và
+                giờ xuất phát mới rồi lưu lại trước khi Publish.
               </p>
             </div>
           </div>
@@ -276,58 +251,24 @@ export function AdminEventForm({ mode, event }: AdminEventFormProps) {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-5 p-5 sm:p-6">
-            <div className="grid gap-5 md:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="event-title">
-                  Tên sự kiện <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="event-title"
-                  disabled={submitting}
-                  value={title}
-                  onChange={(e) => handleTitleChange(e.target.value)}
-                  aria-invalid={Boolean(fieldErrors.title)}
-                  placeholder="WAVE Social Run — ONUS Danang"
-                  className="h-10"
-                />
-                {fieldErrors.title ? (
-                  <p className="text-xs font-medium text-destructive">
-                    {fieldErrors.title}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="event-slug" className="flex items-center gap-1.5">
-                  Public Slug <span className="text-destructive">*</span>
-                  {isSlugLocked ? (
-                    <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-                      <Lock className="size-3" aria-hidden="true" />
-                      Đã khóa sau Publish
-                    </span>
-                  ) : null}
-                </Label>
-                <Input
-                  id="event-slug"
-                  disabled={submitting || isSlugLocked}
-                  value={slug}
-                  onChange={(e) => {
-                    setSlugTouched(true);
-                    setSlug(e.target.value);
-                  }}
-                  aria-invalid={Boolean(fieldErrors.slug)}
-                  placeholder="wave-social-run-20-12"
-                  className="h-10 font-mono-tabular"
-                />
-                <p className="font-mono-tabular text-[11px] text-muted-foreground">
-                  URL công khai: /events/{slug || "event-slug"}
+            <div className="space-y-1.5">
+              <Label htmlFor="event-title">
+                Tên sự kiện <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="event-title"
+                disabled={submitting}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                aria-invalid={Boolean(fieldErrors.title)}
+                placeholder="WAVE Social Run — ONUS Danang"
+                className="h-10"
+              />
+              {fieldErrors.title ? (
+                <p className="text-xs font-medium text-destructive">
+                  {fieldErrors.title}
                 </p>
-                {fieldErrors.slug ? (
-                  <p className="text-xs font-medium text-destructive">
-                    {fieldErrors.slug}
-                  </p>
-                ) : null}
-              </div>
+              ) : null}
             </div>
 
             <div className="space-y-1.5">
@@ -393,7 +334,7 @@ export function AdminEventForm({ mode, event }: AdminEventFormProps) {
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="event-date-input">
-                  Ngày diễn ra (ICT){" "}
+                  Ngày diễn ra{" "}
                   <span className="text-destructive">*</span>
                 </Label>
                 <Input
@@ -414,7 +355,7 @@ export function AdminEventForm({ mode, event }: AdminEventFormProps) {
 
               <div className="space-y-1.5">
                 <Label htmlFor="event-time-input">
-                  Giờ xuất phát (ICT){" "}
+                  Giờ xuất phát{" "}
                   <span className="text-destructive">*</span>
                 </Label>
                 <Input
@@ -435,81 +376,37 @@ export function AdminEventForm({ mode, event }: AdminEventFormProps) {
         <Card className="gap-0 border border-border bg-card py-0 shadow-none">
           <CardHeader className="border-b border-border p-5">
             <CardTitle className="text-base font-bold">
-              Cấu hình đăng ký (Giờ Việt Nam · Asia/Ho_Chi_Minh)
+              Cấu hình đăng ký
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-5 p-5 sm:p-6">
-            <div className="grid gap-5 md:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="event-capacity">
-                  Số lượng tối đa (Capacity){" "}
-                  <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="event-capacity"
-                  type="number"
-                  min={isEdit && event ? Math.max(1, event.registeredCount) : 1}
-                  step={1}
-                  disabled={submitting}
-                  value={capacity}
-                  onChange={(e) => setCapacity(e.target.value)}
-                  aria-invalid={Boolean(fieldErrors.capacity)}
-                  className="h-10 font-mono-tabular"
-                />
-                {isEdit && event && event.registeredCount > 0 ? (
-                  <p className="font-mono-tabular text-[11px] text-muted-foreground">
-                    Đã xác nhận: {event.registeredCount} runner (không thể giảm
-                    thấp hơn).
-                  </p>
-                ) : null}
-                {fieldErrors.capacity ? (
-                  <p className="text-xs font-medium text-destructive">
-                    {fieldErrors.capacity}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="reg-open-at">
-                  Mở đăng ký (ICT){" "}
-                  <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="reg-open-at"
-                  type="datetime-local"
-                  disabled={submitting}
-                  value={registrationOpenAt}
-                  onChange={(e) => setRegistrationOpenAt(e.target.value)}
-                  aria-invalid={Boolean(fieldErrors.registrationOpenAt)}
-                  className="h-10 font-mono-tabular"
-                />
-                {fieldErrors.registrationOpenAt ? (
-                  <p className="text-xs font-medium text-destructive">
-                    {fieldErrors.registrationOpenAt}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="reg-close-at">
-                  Đóng đăng ký (ICT){" "}
-                  <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="reg-close-at"
-                  type="datetime-local"
-                  disabled={submitting}
-                  value={registrationCloseAt}
-                  onChange={(e) => setRegistrationCloseAt(e.target.value)}
-                  aria-invalid={Boolean(fieldErrors.registrationCloseAt)}
-                  className="h-10 font-mono-tabular"
-                />
-                {fieldErrors.registrationCloseAt ? (
-                  <p className="text-xs font-medium text-destructive">
-                    {fieldErrors.registrationCloseAt}
-                  </p>
-                ) : null}
-              </div>
+            <div className="max-w-xs space-y-1.5">
+              <Label htmlFor="event-capacity">
+                Số lượng tối đa (Capacity){" "}
+                <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="event-capacity"
+                type="number"
+                min={isEdit && event ? Math.max(1, event.registeredCount) : 1}
+                step={1}
+                disabled={submitting}
+                value={capacity}
+                onChange={(e) => setCapacity(e.target.value)}
+                aria-invalid={Boolean(fieldErrors.capacity)}
+                className="h-10 font-mono-tabular"
+              />
+              {isEdit && event && event.registeredCount > 0 ? (
+                <p className="font-mono-tabular text-[11px] text-muted-foreground">
+                  Đã xác nhận: {event.registeredCount} runner (không thể giảm
+                  thấp hơn).
+                </p>
+              ) : null}
+              {fieldErrors.capacity ? (
+                <p className="text-xs font-medium text-destructive">
+                  {fieldErrors.capacity}
+                </p>
+              ) : null}
             </div>
 
             {!isEdit ? (
@@ -519,8 +416,10 @@ export function AdminEventForm({ mode, event }: AdminEventFormProps) {
                   <span className="font-semibold text-foreground">
                     Trạng thái mặc định: Bản nháp (DRAFT) · Chưa mở đăng ký.
                   </span>{" "}
-                  Sau khi lưu, bạn có thể kiểm tra chi tiết, Publish sự kiện và
-                  bật Open Registration khi sẵn sàng.
+                  Sau khi lưu, bạn chỉ cần Publish sự kiện và bấm nút{" "}
+                  <strong className="text-foreground">Mở đăng ký</strong> để bắt
+                  đầu nhận runner (tự khóa khi đủ suất hoặc khi bạn bấm Đóng đăng
+                  ký).
                 </label>
               </div>
             ) : null}

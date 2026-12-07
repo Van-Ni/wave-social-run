@@ -115,7 +115,7 @@ export function PublicFooter() {
               reserved.
             </p>
             <p className="font-mono-tabular uppercase tracking-wider">
-              {WAVE_BRAND.cityEn} · ICT (UTC+7)
+              {WAVE_BRAND.cityEn}
             </p>
           </div>
         </Reveal>

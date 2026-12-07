@@ -93,7 +93,7 @@ export function HomepageCountdownSection({
                 className="size-4 shrink-0 text-white/75"
                 aria-hidden="true"
               />
-              {formatVietnamDateTime(featuredEvent.eventDate)} (ICT)
+              {formatVietnamDateTime(featuredEvent.eventDate)}
             </span>
             <span className="inline-flex items-center gap-2 font-medium">
               <MapPin

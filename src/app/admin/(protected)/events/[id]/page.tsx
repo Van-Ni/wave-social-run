@@ -4,17 +4,13 @@ import { notFound } from "next/navigation";
 import {
   AlertTriangle,
   Calendar,
-  Clock,
   FileSliders,
   ImageIcon,
   MapPin,
   Ticket,
   Users,
 } from "lucide-react";
-import {
-  AdminEventDetailActions,
-  CopyPublicUrlBar,
-} from "@/components/admin/admin-event-detail-actions";
+import { AdminEventDetailActions } from "@/components/admin/admin-event-detail-actions";
 import { AdminEventTabs } from "@/components/admin/admin-event-tabs";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { RegistrationProgress } from "@/components/shared/registration-progress";
@@ -61,7 +57,7 @@ export default async function AdminEventDetailPage({
         title={event.title}
         description={
           event.eventDate
-            ? `Ngày chạy: ${formatVietnamDateTime(event.eventDate)} (ICT) · ${event.location}`
+            ? `Ngày chạy: ${formatVietnamDateTime(event.eventDate)} · ${event.location}`
             : `${event.location} · Chưa thiết lập lịch chạy`
         }
         actions={<AdminEventDetailActions event={event} />}
@@ -92,10 +88,10 @@ export default async function AdminEventDetailPage({
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
               <div>
                 <p className="font-semibold">
-                  Chưa thiết lập ngày chạy &amp; thời gian đăng ký
+                  Chưa thiết lập ngày &amp; giờ chạy
                 </p>
                 <p className="text-xs opacity-90">
-                  Cần nhập đầy đủ thời gian cho sự kiện sao chép trước khi có
+                  Cần nhập ngày giờ diễn ra cho sự kiện sao chép trước khi có
                   thể Publish.
                 </p>
               </div>
@@ -143,15 +139,10 @@ export default async function AdminEventDetailPage({
               availability={event.registrationAvailability}
             />
 
-            <CopyPublicUrlBar
-              slug={event.slug}
-              isPublished={event.status === "PUBLISHED"}
-            />
-
             <div className="grid gap-4 border-t border-border pt-4 text-sm sm:grid-cols-2">
               <div className="space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Ngày &amp; giờ sự kiện (ICT)
+                  Ngày &amp; giờ sự kiện
                 </p>
                 <p className="font-mono-tabular font-semibold">
                   {event.eventDate
@@ -167,30 +158,6 @@ export default async function AdminEventDetailPage({
                 <p className="flex items-start gap-1.5 font-semibold">
                   <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
                   <span>{event.location}</span>
-                </p>
-              </div>
-
-              <div className="space-y-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Thời gian mở đăng ký (ICT)
-                </p>
-                <p className="font-mono-tabular flex items-center gap-1.5 text-xs font-medium">
-                  <Clock className="size-3.5 text-muted-foreground" />
-                  {event.registrationOpenAt
-                    ? formatVietnamDateTime(event.registrationOpenAt)
-                    : "Chưa thiết lập"}
-                </p>
-              </div>
-
-              <div className="space-y-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Thời gian đóng đăng ký (ICT)
-                </p>
-                <p className="font-mono-tabular flex items-center gap-1.5 text-xs font-medium">
-                  <Clock className="size-3.5 text-muted-foreground" />
-                  {event.registrationCloseAt
-                    ? formatVietnamDateTime(event.registrationCloseAt)
-                    : "Chưa thiết lập"}
                 </p>
               </div>
 
@@ -227,7 +194,7 @@ export default async function AdminEventDetailPage({
               <Button asChild variant="outline" size="sm">
                 <Link href={`/admin/events/${event.id}/registrations`}>
                   <Users className="size-4" />
-                  Runners (Phase 7)
+                  Quản lý Runners ({event.registeredCount})
                 </Link>
               </Button>
             </div>

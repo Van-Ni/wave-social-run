@@ -5,9 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Archive,
-  Check,
   Copy,
-  ExternalLink,
   Globe,
   GlobeLock,
   Loader2,
@@ -84,7 +82,7 @@ export function AdminEventDetailActions({ event }: { event: AdminEventDto }) {
           onClick={() =>
             void invoke(
               "duplicate",
-              "Đã sao chép sự kiện. Hãy nhập ngày chạy & thời gian đăng ký mới.",
+              "Đã sao chép sự kiện. Hãy nhập ngày & giờ chạy mới.",
               (created) => {
                 if (created) {
                   router.push(`/admin/events/${created.id}/edit`);
@@ -221,71 +219,6 @@ export function AdminEventDetailActions({ event }: { event: AdminEventDto }) {
         }}
       />
     </>
-  );
-}
-
-export function CopyPublicUrlBar({
-  slug,
-  isPublished,
-}: {
-  slug: string;
-  isPublished: boolean;
-}) {
-  const [copied, setCopied] = useState(false);
-  const relativePath = `/events/${slug}`;
-
-  async function handleCopy() {
-    const fullUrl =
-      typeof window !== "undefined"
-        ? `${window.location.origin}${relativePath}`
-        : relativePath;
-
-    try {
-      await navigator.clipboard.writeText(fullUrl);
-      setCopied(true);
-      toast.success("Đã sao chép Public Event URL!");
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast.error("Không thể sao chép tự động. Vui lòng copy thủ công.");
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-2 rounded-md border border-border bg-muted/40 p-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Public Event URL
-        </p>
-        <p className="font-mono-tabular mt-0.5 truncate text-xs font-semibold text-foreground">
-          {relativePath}
-        </p>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-1.5">
-        <Button type="button" variant="outline" size="xs" onClick={handleCopy}>
-          {copied ? (
-            <>
-              <Check className="size-3.5 text-emerald-600" />
-              Đã sao chép
-            </>
-          ) : (
-            <>
-              <Copy className="size-3.5" />
-              Copy URL
-            </>
-          )}
-        </Button>
-
-        {isPublished ? (
-          <Button asChild variant="outline" size="xs">
-            <Link href={relativePath} target="_blank" rel="noopener noreferrer">
-              Mở trang
-              <ExternalLink className="size-3.5" />
-            </Link>
-          </Button>
-        ) : null}
-      </div>
-    </div>
   );
 }
 

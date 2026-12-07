@@ -22,7 +22,12 @@ export function Pagination({
   const safeTotal = Math.max(1, totalPages);
   const safePage = Math.min(Math.max(1, page), safeTotal);
 
-  const pages = Array.from({ length: safeTotal }, (_, index) => index + 1);
+  const windowStart = Math.max(1, Math.min(safePage - 2, safeTotal - 4));
+  const windowEnd = Math.min(safeTotal, windowStart + 4);
+  const visiblePages = Array.from(
+    { length: windowEnd - windowStart + 1 },
+    (_, index) => windowStart + index,
+  );
 
   return (
     <nav
@@ -51,7 +56,7 @@ export function Pagination({
         </Button>
 
         <div className="flex items-center gap-1">
-          {pages.slice(0, 5).map((item) => (
+          {visiblePages.map((item) => (
             <Button
               key={item}
               type="button"

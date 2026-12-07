@@ -1,0 +1,73 @@
+import { z } from "zod";
+
+export const ADMIN_REGISTRATION_STATUS_FILTERS = [
+  "ALL",
+  "CONFIRMED",
+  "CANCELLED",
+] as const;
+
+export type AdminRegistrationStatusFilter =
+  (typeof ADMIN_REGISTRATION_STATUS_FILTERS)[number];
+
+export const ADMIN_REGISTRATION_SORT_FIELDS = [
+  "createdAt",
+  "fullName",
+  "email",
+  "status",
+] as const;
+
+export type AdminRegistrationSortBy =
+  (typeof ADMIN_REGISTRATION_SORT_FIELDS)[number];
+
+export const listAdminRegistrationsQuerySchema = z.object({
+  search: z.string().trim().max(120).optional().default(""),
+  status: z.enum(ADMIN_REGISTRATION_STATUS_FILTERS).optional().default("ALL"),
+  answerFilters: z
+    .record(z.string().trim().min(1).max(120), z.string().trim().max(200))
+    .optional()
+    .default({}),
+  sortBy: z
+    .enum(ADMIN_REGISTRATION_SORT_FIELDS)
+    .optional()
+    .default("createdAt"),
+  sortOrder: z.enum(["asc", "desc"]).optional().default("desc"),
+  page: z.coerce.number().int().min(1).max(10_000).optional().default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).optional().default(20),
+});
+
+export type ListAdminRegistrationsQuery = z.infer<
+  typeof listAdminRegistrationsQuerySchema
+>;
+
+const ANSWER_PARAM_REGEX = /^answer\[([^\]]+)\]$/;
+
+/**
+ * Extracts query parameters (including dynamic `answer[fieldId]=value` filters)
+ * from URLSearchParams for both list and export admin endpoints.
+ */
+export function parseAdminRegistrationsSearchParams(
+  searchParams: URLSearchParams,
+): Record<string, unknown> {
+  const answerFilters: Record<string, string> = {};
+
+  for (const [key, value] of searchParams.entries()) {
+    const match = ANSWER_PARAM_REGEX.exec(key);
+    if (match && match[1]) {
+      const trimmedVal = value.trim();
+      if (trimmedVal.length > 0 && trimmedVal !== "ALL") {
+        answerFilters[match[1]] = trimmedVal;
+      }
+    }
+  }
+
+  return {
+    search: searchParams.get("search") ?? undefined,
+    status: searchParams.get("status") ?? undefined,
+    answerFilters,
+    sortBy: searchParams.get("sortBy") ?? undefined,
+    sortOrder: searchParams.get("sortOrder") ?? undefined,
+    page: searchParams.get("page") ?? undefined,
+    pageSize: searchParams.get("pageSize") ?? undefined,
+  };
+}
+

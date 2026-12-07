@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Calendar, Clock, MapPin } from "lucide-react";
+import { ArrowLeft, Calendar, MapPin } from "lucide-react";
 import { EventCountdown } from "@/components/public/event-countdown";
 import { Reveal } from "@/components/public/motion-primitives";
 import { PublicRegistrationForm } from "@/components/public/public-registration-form";
@@ -140,17 +140,6 @@ export default async function EventDetailPage({
                 {event.location}
               </p>
             </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-border bg-[var(--wave-surface)] px-4 py-3 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <Clock className="size-3.5 text-primary" aria-hidden="true" />
-              Mở đăng ký: {formatVietnamDateTime(event.registrationOpenAt)} (ICT)
-            </span>
-            <span>
-              Đóng đăng ký: {formatVietnamDateTime(event.registrationCloseAt)}{" "}
-              (ICT)
-            </span>
           </div>
         </Reveal>
 

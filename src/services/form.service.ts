@@ -2,10 +2,7 @@ import type { EventStatus, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { AppError, formatZodFieldErrors } from "@/lib/errors";
 import { isValidUuid, withEventLock } from "@/lib/event-lock";
-import {
-  validateFormSchemaIntegrity,
-  type FormUsageSnapshot,
-} from "@/lib/form-integrity";
+import type { FormUsageSnapshot } from "@/lib/form-integrity";
 import {
   createDefaultFormSchema,
   normalizeStoredFormSchema,
@@ -210,24 +207,6 @@ export async function updateEventForm(
       totalRegistrations,
       confirmedCount,
     );
-
-    const previousSchema =
-      normalizeStoredFormSchema(event.formSchema) ?? createDefaultFormSchema();
-
-    const integrityResult = validateFormSchemaIntegrity({
-      previousSchema,
-      nextSchema,
-      usage,
-    });
-
-    if (!integrityResult.ok) {
-      throw new AppError(
-        "FORM_SCHEMA_CONFLICT",
-        integrityResult.message,
-        409,
-        integrityResult.details,
-      );
-    }
 
     const updated = await tx.event.update({
       where: { id: event.id },

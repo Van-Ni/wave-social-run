@@ -260,9 +260,8 @@ export function AdminEventsManager({
                 <SelectContent>
                   <SelectItem value="ALL">Mọi trạng thái ĐK</SelectItem>
                   <SelectItem value="OPEN">Đang mở (OPEN)</SelectItem>
-                  <SelectItem value="NOT_OPEN">Sắp mở (NOT_OPEN)</SelectItem>
                   <SelectItem value="SOLD_OUT">Đủ suất (SOLD_OUT)</SelectItem>
-                  <SelectItem value="CLOSED">Đã đóng (CLOSED)</SelectItem>
+                  <SelectItem value="CLOSED">Đang đóng (CLOSED)</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -357,7 +356,7 @@ export function AdminEventsManager({
               <TableRow>
                 <TableHead className="min-w-56">Sự kiện</TableHead>
                 <TableHead className="whitespace-nowrap">
-                  Ngày chạy (ICT)
+                  Ngày chạy
                 </TableHead>
                 <TableHead className="min-w-44">Địa điểm</TableHead>
                 <TableHead>Trạng thái</TableHead>
@@ -375,17 +374,12 @@ export function AdminEventsManager({
                 return (
                   <TableRow key={event.id}>
                     <TableCell>
-                      <div className="space-y-0.5">
-                        <Link
-                          href={`/admin/events/${event.id}`}
-                          className="font-semibold text-foreground transition-colors hover:text-primary"
-                        >
-                          {event.title}
-                        </Link>
-                        <p className="font-mono-tabular text-xs text-muted-foreground">
-                          /events/{event.slug}
-                        </p>
-                      </div>
+                      <Link
+                        href={`/admin/events/${event.id}`}
+                        className="font-semibold text-foreground transition-colors hover:text-primary"
+                      >
+                        {event.title}
+                      </Link>
                     </TableCell>
                     <TableCell className="font-mono-tabular whitespace-nowrap text-xs">
                       {event.eventDate ? (

@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type DragEvent } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
-  ArrowDown,
-  ArrowUp,
   ChevronRight,
   Copy,
   Eye,
   FileSliders,
+  GripVertical,
   Loader2,
   Lock,
   Pencil,
@@ -17,15 +16,10 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
-  ShieldCheck,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  FormFieldInspector,
-  type FieldLockState,
-} from "@/components/forms/form-field-inspector";
+import { FormFieldInspector } from "@/components/forms/form-field-inspector";
 import { FormPreviewPanel } from "@/components/forms/form-preview-panel";
 import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { EventStatusBadge } from "@/components/shared/registration-status-badge";
@@ -49,10 +43,11 @@ import {
   FIELD_TYPE_META,
   FORM_FIELD_TYPES,
   MAX_CUSTOM_FIELDS,
-  WAVE_QUICK_FIELD_PRESETS,
   createCustomField,
   duplicateCustomField,
   isChoiceFormField,
+  reindexFields,
+  reorderFields,
   sortAndReindexFields,
   type FormField,
   type FormFieldType,
@@ -99,14 +94,15 @@ export function FormBuilder({ initialData }: FormBuilderProps) {
     useState<FormField | null>(null);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
+  const [draggedFieldId, setDraggedFieldId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{
+    fieldId: string;
+    position: "before" | "after";
+  } | null>(null);
+
   const orderedFields = useMemo(
     () => sortAndReindexFields(schema.fields),
     [schema.fields],
-  );
-
-  const savedFieldIds = useMemo(
-    () => new Set(savedData.formSchema.fields.map((field) => field.id)),
-    [savedData.formSchema.fields],
   );
 
   const customFieldCount = useMemo(
@@ -135,20 +131,10 @@ export function FormBuilder({ initialData }: FormBuilderProps) {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [isDirty]);
 
-  function getFieldLockState(field: FormField): FieldLockState {
-    return {
-      isExistingSavedField: savedFieldIds.has(field.id),
-      hasRegistrations: savedData.integrity.hasRegistrations,
-      totalRegistrations: savedData.integrity.totalRegistrations,
-      answeredCount: savedData.integrity.answeredCountsByField[field.id] ?? 0,
-      usedOptionIds: savedData.integrity.usedOptionIdsByField[field.id] ?? [],
-    };
-  }
-
   function updateFields(nextFields: FormField[]) {
     setSchema({
       version: schema.version,
-      fields: sortAndReindexFields(nextFields),
+      fields: reindexFields(nextFields),
     });
     setSaveError(null);
   }
@@ -179,23 +165,6 @@ export function FormBuilder({ initialData }: FormBuilderProps) {
     }
   }
 
-  function handleAddPreset(presetKey: string) {
-    if (customFieldCount >= MAX_CUSTOM_FIELDS) {
-      toast.error(`Mỗi sự kiện chỉ hỗ trợ tối đa ${MAX_CUSTOM_FIELDS} câu hỏi tùy chỉnh.`);
-      return;
-    }
-    const preset = WAVE_QUICK_FIELD_PRESETS.find((item) => item.key === presetKey);
-    if (!preset) return;
-
-    // When registrations already exist, new fields must be optional for data integrity.
-    const defaultRequired = !savedData.integrity.hasRegistrations;
-    const newField = preset.create(orderedFields.length, defaultRequired);
-    updateFields([...orderedFields, newField]);
-    setSelectedFieldId(newField.id);
-    setActiveTab("build");
-    toast.success(`Đã thêm câu hỏi "${newField.label}"`);
-  }
-
   function handleDuplicateField(field: FormField) {
     if (field.isSystem) return;
     if (customFieldCount >= MAX_CUSTOM_FIELDS) {
@@ -205,27 +174,87 @@ export function FormBuilder({ initialData }: FormBuilderProps) {
 
     const index = orderedFields.findIndex((item) => item.id === field.id);
     const cloned = duplicateCustomField(field, index + 1);
-    const safeCloned: FormField = savedData.integrity.hasRegistrations
-      ? { ...cloned, required: false }
-      : cloned;
 
     const next = [...orderedFields];
-    next.splice(index + 1, 0, safeCloned);
+    next.splice(index + 1, 0, cloned);
     updateFields(next);
-    setSelectedFieldId(safeCloned.id);
+    setSelectedFieldId(cloned.id);
     toast.success(`Đã sao chép câu hỏi "${field.label}"`);
   }
 
-  function handleMoveField(index: number, direction: -1 | 1) {
-    const target = index + direction;
-    if (target < 0 || target >= orderedFields.length) return;
-    const copy = [...orderedFields];
-    const currentItem = copy[index];
-    const targetItem = copy[target];
-    if (!currentItem || !targetItem) return;
-    copy[index] = targetItem;
-    copy[target] = currentItem;
-    updateFields(copy);
+  function clearDragState() {
+    setDraggedFieldId(null);
+    setDropTarget(null);
+  }
+
+  function handleFieldDragStart(
+    event: DragEvent<HTMLDivElement>,
+    fieldId: string,
+  ) {
+    setDraggedFieldId(fieldId);
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", fieldId);
+  }
+
+  function handleFieldDragOver(
+    event: DragEvent<HTMLDivElement>,
+    targetFieldId: string,
+  ) {
+    if (!draggedFieldId || draggedFieldId === targetFieldId) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const position: "before" | "after" =
+      event.clientY - rect.top < rect.height / 2 ? "before" : "after";
+
+    if (
+      dropTarget?.fieldId !== targetFieldId ||
+      dropTarget.position !== position
+    ) {
+      setDropTarget({ fieldId: targetFieldId, position });
+    }
+  }
+
+  function handleFieldDrop(
+    event: DragEvent<HTMLDivElement>,
+    targetFieldId: string,
+  ) {
+    event.preventDefault();
+    const sourceId =
+      draggedFieldId ?? event.dataTransfer.getData("text/plain");
+    if (!sourceId || sourceId === targetFieldId) {
+      clearDragState();
+      return;
+    }
+
+    const fromIndex = orderedFields.findIndex((item) => item.id === sourceId);
+    const rawTargetIndex = orderedFields.findIndex(
+      (item) => item.id === targetFieldId,
+    );
+    if (fromIndex === -1 || rawTargetIndex === -1) {
+      clearDragState();
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const position: "before" | "after" =
+      dropTarget?.fieldId === targetFieldId
+        ? dropTarget.position
+        : event.clientY - rect.top < rect.height / 2
+          ? "before"
+          : "after";
+
+    const insertionIndex =
+      position === "after" ? rawTargetIndex + 1 : rawTargetIndex;
+    const toIndex =
+      fromIndex < insertionIndex ? insertionIndex - 1 : insertionIndex;
+
+    if (toIndex !== fromIndex) {
+      updateFields(reorderFields(orderedFields, fromIndex, toIndex));
+    }
+
+    clearDragState();
   }
 
   function handleConfirmDeleteField() {
@@ -507,29 +536,6 @@ export function FormBuilder({ initialData }: FormBuilderProps) {
         </div>
       ) : null}
 
-      {/* Data Integrity Protection Notice */}
-      {savedData.integrity.hasRegistrations ? (
-        <div
-          role="status"
-          className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950"
-        >
-          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden="true" />
-          <p className="leading-relaxed">
-            <strong>Chế độ bảo toàn dữ liệu cũ đang bật:</strong> Sự kiện đã có{" "}
-            <span className="font-mono-tabular font-bold">
-              {savedData.integrity.totalRegistrations}
-            </span>{" "}
-            lượt đăng ký (
-            <span className="font-mono-tabular">
-              {savedData.integrity.confirmedRegistrations}
-            </span>{" "}
-            hợp lệ). Các câu hỏi đã có câu trả lời và phương án đã được chọn được
-            khóa xóa/đổi loại/đổi ý nghĩa. Bạn vẫn có thể sắp xếp lại thứ tự,
-            sửa mô tả/placeholder và thêm câu hỏi tùy chọn (optional) mới.
-          </p>
-        </div>
-      ) : null}
-
       {/* Main Workspace */}
       {activeTab === "preview" ? (
         <FormPreviewPanel
@@ -540,17 +546,17 @@ export function FormBuilder({ initialData }: FormBuilderProps) {
         <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
           {/* Left column: Add Toolbar + Ordered Question Cards */}
           <div className="space-y-4 lg:col-span-7">
-            {/* Add Question & Quick Presets Card */}
+            {/* Add Question Toolbar Card */}
             <Card className="gap-0 border border-border bg-card py-0 shadow-none">
-              <CardContent className="space-y-3 p-4">
+              <CardContent className="p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-sm font-bold text-foreground">
                       Danh sách câu hỏi
                     </h2>
                     <p className="text-xs text-muted-foreground">
-                      Chọn câu hỏi để chỉnh sửa chi tiết. Thứ tự từ trên xuống sẽ
-                      hiển thị y hệt trên form Runner.
+                      Chọn câu hỏi để chỉnh sửa chi tiết. Kéo thả để sắp xếp thứ
+                      tự hiển thị trên form Runner.
                     </p>
                   </div>
 
@@ -583,30 +589,6 @@ export function FormBuilder({ initialData }: FormBuilderProps) {
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
-
-                {/* WAVE Social Run Quick Presets */}
-                <div className="border-t border-border pt-3">
-                  <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    <Sparkles className="size-3 text-primary" aria-hidden="true" />
-                    Thêm nhanh câu hỏi Social Run phổ biến
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {WAVE_QUICK_FIELD_PRESETS.map((preset) => (
-                      <Button
-                        key={preset.key}
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={customFieldCount >= MAX_CUSTOM_FIELDS}
-                        onClick={() => handleAddPreset(preset.key)}
-                        className="h-7 px-2.5 text-xs"
-                      >
-                        <Plus className="mr-1 size-3" aria-hidden="true" />
-                        {preset.title}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
               </CardContent>
             </Card>
 
@@ -614,36 +596,74 @@ export function FormBuilder({ initialData }: FormBuilderProps) {
             <div className="space-y-3">
               {orderedFields.map((field, index) => {
                 const isSelected = selectedField?.id === field.id;
-                const lockState = getFieldLockState(field);
-                const hasAnswers = lockState.answeredCount > 0;
-                const canDelete = !field.isSystem && !hasAnswers;
+                const canDelete = !field.isSystem;
                 const meta = FIELD_TYPE_META[field.type];
 
+                const isDragging = draggedFieldId === field.id;
+                const showDropBefore =
+                  dropTarget?.fieldId === field.id &&
+                  dropTarget.position === "before" &&
+                  draggedFieldId !== field.id;
+                const showDropAfter =
+                  dropTarget?.fieldId === field.id &&
+                  dropTarget.position === "after" &&
+                  draggedFieldId !== field.id;
+
                 return (
-                  <Card
+                  <div
                     key={field.id}
-                    className={cn(
-                      "gap-0 border py-0 shadow-none transition-colors",
-                      isSelected
-                        ? "border-primary bg-[var(--wave-tide-soft)]/35 ring-1 ring-primary/20"
-                        : "border-border bg-card hover:border-primary/40",
-                    )}
+                    draggable={orderedFields.length > 1}
+                    onDragStart={(event) => handleFieldDragStart(event, field.id)}
+                    onDragOver={(event) => handleFieldDragOver(event, field.id)}
+                    onDrop={(event) => handleFieldDrop(event, field.id)}
+                    onDragEnd={clearDragState}
+                    className="relative"
                   >
-                    <CardContent className="p-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedFieldId(field.id);
-                            if (
-                              typeof window !== "undefined" &&
-                              window.innerWidth < 1024
-                            ) {
-                              setMobileInspectorOpen(true);
-                            }
-                          }}
-                          className="min-w-0 flex-1 text-left"
-                        >
+                    {showDropBefore ? (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -top-2 right-0 left-0 h-1 rounded-full bg-primary"
+                      />
+                    ) : null}
+
+                    <Card
+                      className={cn(
+                        "gap-0 border py-0 shadow-none transition-all",
+                        isSelected
+                          ? "border-primary bg-[var(--wave-tide-soft)]/35 ring-1 ring-primary/20"
+                          : "border-border bg-card hover:border-primary/40",
+                        isDragging &&
+                          "scale-[0.99] border-dashed border-primary/50 opacity-45",
+                      )}
+                    >
+                      <CardContent className="p-4">
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div
+                            title="Kéo thả để thay đổi vị trí câu hỏi"
+                            aria-hidden="true"
+                            className={cn(
+                              "mt-0.5 flex shrink-0 items-center self-stretch text-muted-foreground/60 transition-colors",
+                              orderedFields.length > 1
+                                ? "cursor-grab hover:text-foreground active:cursor-grabbing"
+                                : "opacity-30",
+                            )}
+                          >
+                            <GripVertical className="size-4" />
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedFieldId(field.id);
+                              if (
+                                typeof window !== "undefined" &&
+                                window.innerWidth < 1024
+                              ) {
+                                setMobileInspectorOpen(true);
+                              }
+                            }}
+                            className="min-w-0 flex-1 text-left"
+                          >
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-mono-tabular inline-flex size-5 items-center justify-center rounded bg-muted text-[11px] font-bold text-foreground">
                               {index + 1}
@@ -671,15 +691,6 @@ export function FormBuilder({ initialData }: FormBuilderProps) {
                                 Tùy chọn
                               </Badge>
                             )}
-                            {hasAnswers ? (
-                              <Badge
-                                variant="outline"
-                                className="border-amber-300 bg-amber-50 text-[11px] text-amber-800"
-                              >
-                                <Lock className="mr-1 size-2.5" aria-hidden="true" />
-                                {lockState.answeredCount} đã trả lời
-                              </Badge>
-                            ) : null}
                           </div>
 
                           <p className="mt-2 text-sm font-bold text-foreground">
@@ -711,34 +722,8 @@ export function FormBuilder({ initialData }: FormBuilderProps) {
                           ) : null}
                         </button>
 
-                        {/* Reorder + Action buttons */}
-                        <div className="flex shrink-0 flex-col items-end gap-1">
-                          <div className="flex items-center gap-0.5">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="size-7"
-                              disabled={index === 0}
-                              aria-label={`Di chuyển câu hỏi "${field.label}" lên`}
-                              onClick={() => handleMoveField(index, -1)}
-                            >
-                              <ArrowUp className="size-3.5" />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="size-7"
-                              disabled={index === orderedFields.length - 1}
-                              aria-label={`Di chuyển câu hỏi "${field.label}" xuống`}
-                              onClick={() => handleMoveField(index, 1)}
-                            >
-                              <ArrowDown className="size-3.5" />
-                            </Button>
-                          </div>
-
-                          <div className="flex items-center gap-0.5">
+                          {/* Action buttons */}
+                          <div className="flex shrink-0 items-center gap-0.5">
                             <Button
                               type="button"
                               variant="ghost"
@@ -783,9 +768,7 @@ export function FormBuilder({ initialData }: FormBuilderProps) {
                               title={
                                 field.isSystem
                                   ? "Không thể xóa trường hệ thống"
-                                  : hasAnswers
-                                    ? "Không thể xóa câu hỏi đã có dữ liệu runner"
-                                    : "Xóa câu hỏi"
+                                  : "Xóa câu hỏi"
                               }
                               onClick={() => setFieldPendingDelete(field)}
                             >
@@ -797,9 +780,16 @@ export function FormBuilder({ initialData }: FormBuilderProps) {
                             </Button>
                           </div>
                         </div>
-                      </div>
-                    </CardContent>
-                  </Card>
+                      </CardContent>
+                    </Card>
+
+                    {showDropAfter ? (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-0 -bottom-2 left-0 h-1 rounded-full bg-primary"
+                      />
+                    ) : null}
+                  </div>
                 );
               })}
             </div>
@@ -812,7 +802,6 @@ export function FormBuilder({ initialData }: FormBuilderProps) {
                 {selectedField ? (
                   <FormFieldInspector
                     field={selectedField}
-                    lockState={getFieldLockState(selectedField)}
                     onChange={handleFieldChange}
                   />
                 ) : (
@@ -839,7 +828,6 @@ export function FormBuilder({ initialData }: FormBuilderProps) {
           {selectedField ? (
             <FormFieldInspector
               field={selectedField}
-              lockState={getFieldLockState(selectedField)}
               onChange={handleFieldChange}
             />
           ) : null}

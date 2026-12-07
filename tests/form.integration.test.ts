@@ -224,102 +224,35 @@ describe.skipIf(!hasDevDatabase)(
         optCoffee.id,
       ]);
 
-      // Block deleting answered field
-      await expect(
-        updateEventForm(event.id, {
-          expectedRevision: withData.revision,
-          formSchema: {
-            version: 1,
-            fields: withData.formSchema.fields.filter(
-              (f) => f.id !== phoneField.id,
-            ),
-          },
-        }),
-      ).rejects.toMatchObject({
-        code: "FORM_SCHEMA_CONFLICT",
-        status: 409,
-      } satisfies Partial<AppError>);
-
-      // Block changing field type
-      await expect(
-        updateEventForm(event.id, {
-          expectedRevision: withData.revision,
-          formSchema: {
-            version: 1,
-            fields: withData.formSchema.fields.map((f) =>
-              f.id === phoneField.id ? { ...f, type: "text" as const } : f,
-            ),
-          },
-        }),
-      ).rejects.toMatchObject({
-        code: "FORM_SCHEMA_CONFLICT",
-        status: 409,
-      } satisfies Partial<AppError>);
-
-      // Block deleting used option
-      await expect(
-        updateEventForm(event.id, {
-          expectedRevision: withData.revision,
-          formSchema: {
-            version: 1,
-            fields: withData.formSchema.fields.map((f) =>
-              f.id === distanceField.id ? { ...f, options: [opt10k] } : f,
-            ),
-          },
-        }),
-      ).rejects.toMatchObject({
-        code: "FORM_SCHEMA_CONFLICT",
-        status: 409,
-      } satisfies Partial<AppError>);
-
-      // Block converting optional -> required when 1 runner did not answer
-      await expect(
-        updateEventForm(event.id, {
-          expectedRevision: withData.revision,
-          formSchema: {
-            version: 1,
-            fields: withData.formSchema.fields.map((f) =>
-              f.id === distanceField.id ? { ...f, required: true } : f,
-            ),
-          },
-        }),
-      ).rejects.toMatchObject({
-        code: "FORM_SCHEMA_CONFLICT",
-        status: 409,
-      } satisfies Partial<AppError>);
-
-      // Block adding new required field
-      const badNewRequired = createCustomField("text", 5, {
-        label: "Club",
+      // Allow admin to edit custom field labels, options, required toggle, and add/remove custom fields even after registrations exist
+      const newRequired = createCustomField("text", 5, {
+        label: "Instagram",
         required: true,
       });
-      await expect(
-        updateEventForm(event.id, {
-          expectedRevision: withData.revision,
-          formSchema: {
-            version: 1,
-            fields: [...withData.formSchema.fields, badNewRequired],
-          },
-        }),
-      ).rejects.toMatchObject({
-        code: "FORM_SCHEMA_CONFLICT",
-        status: 409,
-      } satisfies Partial<AppError>);
-
-      // Allow safe changes: reorder + update description + add new optional field
-      const newOptional = createCustomField("text", 5, {
-        label: "Instagram",
-        required: false,
-      });
-      const safeNextSchema: FormSchema = {
+      const editedSchema: FormSchema = {
         version: 1,
         fields: sortAndReindexFields([
-          ...withData.formSchema.fields.map((f) =>
-            f.id === phoneField.id
-              ? { ...f, description: "Updated helper text", order: 0 }
-              : { ...f, order: f.order + 1 },
-          ),
-          { ...newOptional, order: 10 },
+          ...withData.formSchema.fields
+            .filter((f) => f.id !== interestsField.id)
+            .map((f) =>
+              f.id === phoneField.id
+                ? {
+                    ...f,
+                    label: "Số điện thoại / Phone",
+                    description: "Updated helper text",
+                    order: 0,
+                  }
+                : f.id === distanceField.id
+                  ? {
+                      ...f,
+                      label: "Cự ly / Distance",
+                      required: true,
+                      options: [{ ...opt5k, label: "5KM Social" }, opt10k],
+                      order: f.order + 1,
+                    }
+                  : { ...f, order: f.order + 1 },
+            ),
+          { ...newRequired, order: 10 },
         ]),
       };
 
@@ -327,11 +260,11 @@ describe.skipIf(!hasDevDatabase)(
       const [resA, resB] = await Promise.allSettled([
         updateEventForm(event.id, {
           expectedRevision: saved.revision,
-          formSchema: safeNextSchema,
+          formSchema: editedSchema,
         }),
         updateEventForm(event.id, {
           expectedRevision: saved.revision,
-          formSchema: safeNextSchema,
+          formSchema: editedSchema,
         }),
       ]);
 
@@ -343,6 +276,12 @@ describe.skipIf(!hasDevDatabase)(
         code: "FORM_VERSION_CONFLICT",
         status: 409,
       } satisfies Partial<AppError>);
+
+      // Historical registration rows remain untouched in database
+      const existingRegs = await db.registration.count({
+        where: { eventId: event.id },
+      });
+      expect(existingRegs).toBe(2);
 
       // Existing runner answers remain 100% intact in PostgreSQL
       const preserved = await db.registration.findMany({

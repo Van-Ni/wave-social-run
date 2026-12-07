@@ -241,7 +241,7 @@ describe.skipIf(!hasDevDatabase)(
       } satisfies Partial<AppError>);
     });
 
-    it("supports unpublish, archive (keeping data), search/filter listing, and blocks opening expired events", async () => {
+    it("supports unpublish, archive (keeping data), search/filter listing, and manual open on published event", async () => {
       const eventId = createdEventIds[0]!;
 
       // Unpublish -> DRAFT + registration disabled, registrations preserved
@@ -267,23 +267,20 @@ describe.skipIf(!hasDevDatabase)(
       });
       expect(listed.items.some((i) => i.id === eventId)).toBe(true);
 
-      // Expired registration period cannot be opened manually
-      const expired = await createEvent({
-        title: "WAVE Expired Period Event",
+      // Published event can be opened manually without open/close timestamps
+      const manualEvent = await createEvent({
+        title: "WAVE Manual Toggle Event",
         slug: expiredSlug,
         location: "Da Nang",
-        eventDate: "2025-06-20T05:30",
+        eventDate: "2027-06-20T05:30",
         capacity: 50,
-        registrationOpenAt: "2025-06-01T09:00",
-        registrationCloseAt: "2025-06-19T23:59",
       });
-      createdEventIds.push(expired.id);
-      await publishEvent(expired.id);
+      createdEventIds.push(manualEvent.id);
+      await publishEvent(manualEvent.id);
 
-      await expect(openRegistration(expired.id)).rejects.toMatchObject({
-        code: "REGISTRATION_PERIOD_EXPIRED",
-        status: 409,
-      } satisfies Partial<AppError>);
+      const opened = await openRegistration(manualEvent.id);
+      expect(opened.registrationEnabled).toBe(true);
+      expect(opened.registrationAvailability).toBe("OPEN");
     });
   },
 );

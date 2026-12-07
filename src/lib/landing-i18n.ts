@@ -74,7 +74,7 @@ export const LANDING_COPY = {
       soldOutDesc:
         "Sự kiện đã đạt đủ số lượng tham gia. Cổng đăng ký đã tự động đóng để đảm bảo chất lượng và an toàn cho buổi chạy.",
       soldOutBtn: "Đã đủ số lượng tham gia",
-      closedTitle: "Cổng đăng ký đã đóng",
+      closedTitle: "Cổng đăng ký đang đóng",
       closedDesc:
         "Thời gian đăng ký cho sự kiện này đã kết thúc. Hẹn gặp bạn ở buổi WAVE Social Run tiếp theo!",
       closedBtn: "Quay lại trang chủ WAVE",
