@@ -14,6 +14,7 @@ import {
   type FormField,
   type FormSchema,
 } from "@/lib/form-schema";
+import { sanitizeRichTextHtml } from "@/lib/rich-text";
 
 const STABLE_ID_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9_-]{1,63}$/;
 const ISO_DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -218,13 +219,31 @@ const checkboxValidationSchema = z
       : undefined,
   );
 
+const optionalRichTextDescription = z
+  .string()
+  .trim()
+  .max(
+    MAX_FIELD_DESCRIPTION_LENGTH,
+    `Mô tả hướng dẫn không được vượt quá ${MAX_FIELD_DESCRIPTION_LENGTH} ký tự.`,
+  )
+  .refine(
+    (value) => !DATA_URI_PATTERN.test(value),
+    "Mô tả hướng dẫn không được chứa dữ liệu ảnh base64 — vui lòng chèn link ảnh (http/https).",
+  )
+  .optional()
+  .transform((value) => {
+    if (!value) return undefined;
+    const sanitized = sanitizeRichTextHtml(value);
+    return sanitized.length > 0 ? sanitized : undefined;
+  });
+
 const baseFieldShape = {
   id: stableIdSchema,
   label: safeText(MAX_FIELD_LABEL_LENGTH, "Tiêu đề câu hỏi").refine(
     (value) => value.length > 0,
     "Tiêu đề câu hỏi không được để trống.",
   ),
-  description: optionalSafeText(MAX_FIELD_DESCRIPTION_LENGTH, "Mô tả câu hỏi"),
+  description: optionalRichTextDescription,
   placeholder: optionalSafeText(MAX_FIELD_PLACEHOLDER_LENGTH, "Placeholder"),
   required: z.boolean(),
   isSystem: z.boolean(),

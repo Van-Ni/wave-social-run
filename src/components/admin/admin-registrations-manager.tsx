@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import {
   Ban,
   Calendar,
+  Check,
+  CheckCircle2,
+  ClipboardCheck,
   Download,
   Eye,
   Filter,
@@ -58,9 +61,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatVietnamDateTime } from "@/lib/date";
+import { formatVietnamDateTime, formatVietnamTimeInput } from "@/lib/date";
 import { isChoiceFormField } from "@/lib/form-schema";
+import { cn } from "@/lib/utils";
 import type {
+  AdminRegistrationCheckInFilter,
   AdminRegistrationSortBy,
   AdminRegistrationStatusFilter,
 } from "@/lib/validations/registration.schema";
@@ -69,6 +74,7 @@ import type {
   AdminRegistrationRowDto,
   CancelAdminRegistrationResult,
   PaginatedAdminRegistrationsDto,
+  SetAdminRegistrationCheckInResult,
 } from "@/services/registration.service";
 
 interface AdminRegistrationsManagerProps {
@@ -81,7 +87,8 @@ type SortOptionValue =
   | "fullName:asc"
   | "fullName:desc"
   | "email:asc"
-  | "status:asc";
+  | "status:asc"
+  | "checkedInAt:desc";
 
 const DEFAULT_SORT: SortOptionValue = "createdAt:desc";
 const PAGE_SIZE = 20;
@@ -124,6 +131,8 @@ export function AdminRegistrationsManager({
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] =
     useState<AdminRegistrationStatusFilter>("ALL");
+  const [checkInFilter, setCheckInFilter] =
+    useState<AdminRegistrationCheckInFilter>("ALL");
   const [choiceFilters, setChoiceFilters] = useState<Record<string, string>>(
     {},
   );
@@ -135,6 +144,9 @@ export function AdminRegistrationsManager({
 
   // Export & action state
   const [exporting, setExporting] = useState(false);
+  const [checkInPendingIds, setCheckInPendingIds] = useState<
+    Record<string, boolean>
+  >({});
   const [cancelTarget, setCancelTarget] =
     useState<AdminRegistrationRowDto | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -195,6 +207,7 @@ export function AdminRegistrationsManager({
       const params = new URLSearchParams();
       if (debouncedSearch) params.set("search", debouncedSearch);
       if (statusFilter !== "ALL") params.set("status", statusFilter);
+      if (checkInFilter !== "ALL") params.set("checkIn", checkInFilter);
       for (const [fieldId, val] of Object.entries(activeAnswerFilters)) {
         params.set(`answer[${fieldId}]`, val);
       }
@@ -206,7 +219,14 @@ export function AdminRegistrationsManager({
       }
       return params;
     },
-    [debouncedSearch, statusFilter, activeAnswerFilters, sortOption, page],
+    [
+      debouncedSearch,
+      statusFilter,
+      checkInFilter,
+      activeAnswerFilters,
+      sortOption,
+      page,
+    ],
   );
 
   const fetchRegistrations = useCallback(async () => {
@@ -267,6 +287,7 @@ export function AdminRegistrationsManager({
   const hasActiveFilters =
     search.trim().length > 0 ||
     statusFilter !== "ALL" ||
+    checkInFilter !== "ALL" ||
     Object.values(choiceFilters).some((v) => v && v !== "ALL") ||
     (otherFieldId.length > 0 && otherFieldValue.trim().length > 0) ||
     sortOption !== DEFAULT_SORT;
@@ -275,6 +296,7 @@ export function AdminRegistrationsManager({
     setSearch("");
     setDebouncedSearch("");
     setStatusFilter("ALL");
+    setCheckInFilter("ALL");
     setChoiceFilters({});
     setOtherFieldId("");
     setOtherFieldValue("");
@@ -398,10 +420,14 @@ export function AdminRegistrationsManager({
       // Keep detail dialog in sync if currently viewing the cancelled runner
       if (detailRow?.id === cancelTarget.id) {
         setDetailRow((prev) =>
-          prev ? { ...prev, status: "CANCELLED" } : null,
+          prev
+            ? { ...prev, status: "CANCELLED", checkedIn: false, checkedInAt: null }
+            : null,
         );
         setDetailData((prev) =>
-          prev ? { ...prev, status: "CANCELLED" } : null,
+          prev
+            ? { ...prev, status: "CANCELLED", checkedIn: false, checkedInAt: null }
+            : null,
         );
       }
 
@@ -415,10 +441,100 @@ export function AdminRegistrationsManager({
     }
   }
 
+  async function handleToggleCheckIn(
+    row: AdminRegistrationRowDto,
+    nextCheckedIn: boolean,
+  ) {
+    if (checkInPendingIds[row.id] || row.status !== "CONFIRMED") return;
+
+    setCheckInPendingIds((prev) => ({ ...prev, [row.id]: true }));
+    try {
+      const res = await fetch(
+        `/api/admin/events/${data.event.id}/registrations/${row.id}/checkin`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ checkedIn: nextCheckedIn }),
+        },
+      );
+
+      if (res.status === 401) {
+        router.replace("/admin/login");
+        router.refresh();
+        return;
+      }
+
+      const payload = (await res.json().catch(() => ({}))) as {
+        data?: SetAdminRegistrationCheckInResult;
+        error?: { message?: string };
+      };
+
+      if (!res.ok || !payload.data) {
+        toast.error(
+          payload.error?.message ?? "Không thể cập nhật check-in lúc này.",
+        );
+        return;
+      }
+
+      const updatedReg = payload.data.registration;
+      const updatedEvent = payload.data.event;
+
+      setData((prev) => ({
+        ...prev,
+        event: updatedEvent,
+        items: prev.items.map((item) =>
+          item.id === updatedReg.id
+            ? {
+                ...item,
+                checkedIn: updatedReg.checkedIn,
+                checkedInAt: updatedReg.checkedInAt,
+                updatedAt: updatedReg.updatedAt,
+              }
+            : item,
+        ),
+      }));
+
+      if (detailRow?.id === updatedReg.id) {
+        setDetailRow((prev) =>
+          prev
+            ? {
+                ...prev,
+                checkedIn: updatedReg.checkedIn,
+                checkedInAt: updatedReg.checkedInAt,
+              }
+            : null,
+        );
+        setDetailData((prev) =>
+          prev
+            ? {
+                ...prev,
+                checkedIn: updatedReg.checkedIn,
+                checkedInAt: updatedReg.checkedInAt,
+              }
+            : null,
+        );
+      }
+
+      if (updatedReg.checkedIn) {
+        toast.success(`Đã check-in cho "${row.fullName}".`);
+      } else {
+        toast.info(`Đã bỏ check-in cho "${row.fullName}".`);
+      }
+    } catch {
+      toast.error("Không thể kết nối đến máy chủ.");
+    } finally {
+      setCheckInPendingIds((prev) => {
+        const next = { ...prev };
+        delete next[row.id];
+        return next;
+      });
+    }
+  }
+
   return (
     <div className="space-y-6">
-      {/* Live Slot Summary KPIs */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Live Slot & Check-in Summary KPIs */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard
           label="Tổng số suất"
           value={data.event.capacity}
@@ -426,11 +542,21 @@ export function AdminRegistrationsManager({
           icon={<Ticket className="size-4" />}
         />
         <StatCard
-          label="Đã xác nhận (CONFIRMED)"
+          label="Đã xác nhận"
           value={data.event.confirmedCount}
-          helper="Tính vào giới hạn suất"
+          helper="Trạng thái CONFIRMED"
           icon={<UserCheck className="size-4" />}
           accent
+        />
+        <StatCard
+          label="Đã check-in"
+          value={`${data.event.checkedInCount} / ${data.event.confirmedCount}`}
+          helper={
+            data.event.confirmedCount > 0
+              ? `${Math.round((data.event.checkedInCount / data.event.confirmedCount) * 100)}% runner đã đến`
+              : "Chưa có runner xác nhận"
+          }
+          icon={<ClipboardCheck className="size-4" />}
         />
         <StatCard
           label="Suất còn lại"
@@ -439,7 +565,7 @@ export function AdminRegistrationsManager({
           icon={<Users className="size-4" />}
         />
         <StatCard
-          label="Đã hủy (CANCELLED)"
+          label="Đã hủy"
           value={data.event.cancelledCount}
           helper="Lưu lịch sử, không tính suất"
           icon={<UserX className="size-4" />}
@@ -524,6 +650,28 @@ export function AdminRegistrationsManager({
                 </Select>
 
                 <Select
+                  value={checkInFilter}
+                  onValueChange={(value) => {
+                    setCheckInFilter(value as AdminRegistrationCheckInFilter);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger
+                    aria-label="Lọc theo trạng thái check-in"
+                    className="h-10 w-full sm:w-44"
+                  >
+                    <SelectValue placeholder="Check-in" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">Tất cả check-in</SelectItem>
+                    <SelectItem value="CHECKED_IN">Đã check-in</SelectItem>
+                    <SelectItem value="NOT_CHECKED_IN">
+                      Chưa check-in
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select
                   value={sortOption}
                   onValueChange={(value) => {
                     setSortOption(value as SortOptionValue);
@@ -542,6 +690,9 @@ export function AdminRegistrationsManager({
                     </SelectItem>
                     <SelectItem value="createdAt:asc">
                       Đăng ký sớm nhất
+                    </SelectItem>
+                    <SelectItem value="checkedInAt:desc">
+                      Check-in gần nhất
                     </SelectItem>
                     <SelectItem value="fullName:asc">Họ tên A → Z</SelectItem>
                     <SelectItem value="fullName:desc">Họ tên Z → A</SelectItem>
@@ -717,6 +868,9 @@ export function AdminRegistrationsManager({
             <TableHeader>
               <TableRow>
                 <TableHead className="w-12 text-center">STT</TableHead>
+                <TableHead className="w-28 whitespace-nowrap">
+                  Check-in
+                </TableHead>
                 <TableHead className="min-w-44">Họ và tên</TableHead>
                 <TableHead className="min-w-48">Email</TableHead>
                 {data.customFields.map((field) => (
@@ -744,6 +898,63 @@ export function AdminRegistrationsManager({
                 >
                   <TableCell className="font-mono-tabular text-center text-xs font-semibold text-muted-foreground">
                     {row.rowNumber}
+                  </TableCell>
+                  <TableCell>
+                    {row.status === "CONFIRMED" ? (
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={row.checkedIn}
+                        aria-label={
+                          row.checkedIn
+                            ? `Bỏ check-in cho ${row.fullName}`
+                            : `Đánh dấu check-in cho ${row.fullName}`
+                        }
+                        title={
+                          row.checkedInAt
+                            ? `Check-in lúc ${formatVietnamDateTime(row.checkedInAt)}`
+                            : "Bấm để check-in"
+                        }
+                        disabled={Boolean(checkInPendingIds[row.id])}
+                        onClick={() =>
+                          void handleToggleCheckIn(row, !row.checkedIn)
+                        }
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+                          row.checkedIn
+                            ? "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                            : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground",
+                        )}
+                      >
+                        {checkInPendingIds[row.id] ? (
+                          <Loader2
+                            className="size-3 animate-spin"
+                            aria-hidden="true"
+                          />
+                        ) : row.checkedIn ? (
+                          <CheckCircle2
+                            className="size-3 text-emerald-600"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <span
+                            aria-hidden="true"
+                            className="size-3 rounded-xs border border-muted-foreground/50"
+                          />
+                        )}
+                        <span className="font-mono-tabular whitespace-nowrap">
+                          {row.checkedIn
+                            ? row.checkedInAt
+                              ? formatVietnamTimeInput(row.checkedInAt)
+                              : "Đã đến"
+                            : "Check-in"}
+                        </span>
+                      </button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground/60">
+                        —
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="font-semibold text-foreground">
                     <button
@@ -844,6 +1055,25 @@ export function AdminRegistrationsManager({
                   status={detailData?.status ?? detailRow.status}
                 />
               ) : null}
+              {detailRow &&
+              (detailData?.status ?? detailRow.status) === "CONFIRMED" ? (
+                (detailData?.checkedIn ?? detailRow.checkedIn) ? (
+                  <Badge
+                    variant="outline"
+                    className="gap-1 border-emerald-200 bg-emerald-50 text-[11px] font-semibold text-emerald-800"
+                  >
+                    <CheckCircle2 className="size-3" aria-hidden="true" />
+                    Đã check-in
+                  </Badge>
+                ) : (
+                  <Badge
+                    variant="outline"
+                    className="text-[11px] text-muted-foreground"
+                  >
+                    Chưa check-in
+                  </Badge>
+                )
+              ) : null}
             </div>
             <DialogTitle className="pt-1 text-lg font-bold">
               {detailData?.fullName ?? detailRow?.fullName}
@@ -861,6 +1091,18 @@ export function AdminRegistrationsManager({
                       Đăng ký lúc:{" "}
                       {formatVietnamDateTime(
                         detailData?.createdAt ?? detailRow.createdAt,
+                      )}
+                    </span>
+                  </p>
+                ) : null}
+                {detailRow &&
+                (detailData?.checkedInAt ?? detailRow.checkedInAt) ? (
+                  <p className="font-mono-tabular flex items-center gap-1.5 text-emerald-700">
+                    <CheckCircle2 className="size-3.5 shrink-0" />
+                    <span>
+                      Check-in lúc:{" "}
+                      {formatVietnamDateTime(
+                        (detailData?.checkedInAt ?? detailRow.checkedInAt)!,
                       )}
                     </span>
                   </p>
@@ -929,15 +1171,45 @@ export function AdminRegistrationsManager({
           <DialogFooter className="gap-2 pt-2">
             {detailRow &&
             (detailData?.status ?? detailRow.status) === "CONFIRMED" ? (
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                onClick={() => setCancelTarget(detailRow)}
-              >
-                <Ban className="size-3.5" aria-hidden="true" />
-                Hủy đăng ký
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant={
+                    (detailData?.checkedIn ?? detailRow.checkedIn)
+                      ? "outline"
+                      : "default"
+                  }
+                  size="sm"
+                  disabled={Boolean(checkInPendingIds[detailRow.id])}
+                  onClick={() =>
+                    void handleToggleCheckIn(
+                      detailRow,
+                      !(detailData?.checkedIn ?? detailRow.checkedIn),
+                    )
+                  }
+                >
+                  {checkInPendingIds[detailRow.id] ? (
+                    <Loader2
+                      className="size-3.5 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Check className="size-3.5" aria-hidden="true" />
+                  )}
+                  {(detailData?.checkedIn ?? detailRow.checkedIn)
+                    ? "Bỏ check-in"
+                    : "Đánh dấu Check-in"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setCancelTarget(detailRow)}
+                >
+                  <Ban className="size-3.5" aria-hidden="true" />
+                  Hủy đăng ký
+                </Button>
+              </>
             ) : null}
             <Button
               type="button"

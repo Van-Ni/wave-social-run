@@ -53,6 +53,7 @@ import {
   type FormFieldType,
   type FormSchema,
 } from "@/lib/form-schema";
+import { extractPlainTextFromRichText } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
 import { formSchemaValidator } from "@/lib/validations/form.schema";
 import type { AdminEventFormDto } from "@/services/form.service";
@@ -699,7 +700,7 @@ export function FormBuilder({ initialData }: FormBuilderProps) {
 
                           {field.description ? (
                             <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                              {field.description}
+                              {extractPlainTextFromRichText(field.description)}
                             </p>
                           ) : null}
 

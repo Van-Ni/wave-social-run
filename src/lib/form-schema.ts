@@ -3,7 +3,7 @@ export const FORM_SCHEMA_VERSION = 1 as const;
 export const MAX_CUSTOM_FIELDS = 30;
 export const MAX_OPTIONS_PER_FIELD = 30;
 export const MAX_FIELD_LABEL_LENGTH = 150;
-export const MAX_FIELD_DESCRIPTION_LENGTH = 500;
+export const MAX_FIELD_DESCRIPTION_LENGTH = 5000;
 export const MAX_FIELD_PLACEHOLDER_LENGTH = 150;
 export const MAX_OPTION_LABEL_LENGTH = 120;
 

@@ -19,11 +19,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
+import { RichTextDescriptionEditor } from "@/components/forms/rich-text-description-editor";
 import {
   FIELD_TYPE_META,
   FORM_FIELD_TYPES,
-  MAX_FIELD_DESCRIPTION_LENGTH,
   MAX_FIELD_LABEL_LENGTH,
   MAX_FIELD_PLACEHOLDER_LENGTH,
   MAX_OPTION_LABEL_LENGTH,
@@ -246,20 +245,24 @@ export function FormFieldInspector({
 
       {/* Description */}
       <div className="space-y-1.5">
-        <Label
-          htmlFor={`inspector-desc-${field.id}`}
-          className="text-xs font-semibold"
-        >
-          Mô tả hướng dẫn (Tùy chọn)
-        </Label>
-        <Textarea
+        <div className="flex items-center justify-between gap-2">
+          <Label
+            htmlFor={`inspector-desc-${field.id}`}
+            className="text-xs font-semibold"
+          >
+            Mô tả hướng dẫn (Tùy chọn)
+          </Label>
+          <span className="rounded bg-[var(--wave-tide-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+            Rich Text
+          </span>
+        </div>
+        <RichTextDescriptionEditor
+          key={field.id}
           id={`inspector-desc-${field.id}`}
-          rows={2}
-          maxLength={MAX_FIELD_DESCRIPTION_LENGTH}
           value={field.description ?? ""}
-          placeholder="Giải thích thêm để runner dễ điền..."
-          onChange={(event) =>
-            onChange({ ...field, description: event.target.value })
+          placeholder=""
+          onChange={(nextHtml) =>
+            onChange({ ...field, description: nextHtml })
           }
         />
       </div>

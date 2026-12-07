@@ -13,6 +13,12 @@ import {
   type RadioFormField,
 } from "@/lib/form-schema";
 
+import {
+  listAdminRegistrationsQuerySchema,
+  parseAdminRegistrationsSearchParams,
+  toggleAdminCheckInSchema,
+} from "@/lib/validations/registration.schema";
+
 describe("Phase 7 Excel Export & Sanitization Unit Tests", () => {
   it("neutralizes spreadsheet formula injection triggers while preserving safe text and phone numbers", () => {
     expect(sanitizeSpreadsheetCell("=SUM(A1:A10)")).toBe("'=SUM(A1:A10)");
@@ -115,7 +121,16 @@ describe("Phase 7 Excel Export & Sanitization Unit Tests", () => {
             [activitiesField.id]: [optStretch.id, optCoffee.id],
             [noteField.id]: "=cmd|' /C calc'!A0",
           },
+          checkedInAt: new Date("2026-12-06T22:25:00.000Z"), // 07/12/2026 05:25 Asia/Ho_Chi_Minh
           createdAt: new Date("2026-12-06T00:30:00.000Z"), // 06/12/2026 07:30 Asia/Ho_Chi_Minh
+        },
+        {
+          fullName: "Trần Minh Tuấn",
+          email: "tuan@wave.run",
+          status: "CONFIRMED",
+          answers: {},
+          checkedInAt: null,
+          createdAt: new Date("2026-12-06T01:00:00.000Z"), // 06/12/2026 08:00 Asia/Ho_Chi_Minh
         },
       ],
     });
@@ -141,10 +156,12 @@ describe("Phase 7 Excel Export & Sanitization Unit Tests", () => {
       "Ghi chú",
       "Trạng thái",
       "Thời gian đăng ký",
+      "Check-in",
+      "Thời gian check-in",
     ]);
     expect(headerRow.getCell(1).font?.bold).toBe(true);
 
-    // Data row verification
+    // Data row verification (checked-in runner)
     const dataRow = sheet!.getRow(2);
     expect(dataRow.getCell(1).value).toBe(1);
     expect(dataRow.getCell(2).value).toBe("Nguyễn Thị Hồng Nhung");
@@ -156,6 +173,37 @@ describe("Phase 7 Excel Export & Sanitization Unit Tests", () => {
     expect(dataRow.getCell(7).value).toBe("'=cmd|' /C calc'!A0");
     expect(dataRow.getCell(8).value).toBe("CONFIRMED");
     expect(dataRow.getCell(9).value).toBe("06/12/2026 07:30");
+    expect(dataRow.getCell(10).value).toBe("Đã check-in");
+    expect(dataRow.getCell(11).value).toBe("07/12/2026 05:25");
+
+    // Second row (not checked in yet)
+    const row3 = sheet!.getRow(3);
+    expect(row3.getCell(10).value).toBe("Chưa check-in");
+    expect(row3.getCell(11).value).toBe("");
+  });
+
+  it("validates check-in toggle payloads and checkIn query filter parameters", () => {
+    expect(toggleAdminCheckInSchema.safeParse({ checkedIn: true }).success).toBe(
+      true,
+    );
+    expect(
+      toggleAdminCheckInSchema.safeParse({ checkedIn: false }).success,
+    ).toBe(true);
+    expect(
+      toggleAdminCheckInSchema.safeParse({ checkedIn: "yes" }).success,
+    ).toBe(false);
+    expect(
+      toggleAdminCheckInSchema.safeParse({ checkedIn: true, extra: 1 }).success,
+    ).toBe(false);
+
+    const params = new URLSearchParams(
+      "status=CONFIRMED&checkIn=NOT_CHECKED_IN&sortBy=checkedInAt&sortOrder=desc",
+    );
+    const parsed = listAdminRegistrationsQuerySchema.parse(
+      parseAdminRegistrationsSearchParams(params),
+    );
+    expect(parsed.checkIn).toBe("NOT_CHECKED_IN");
+    expect(parsed.sortBy).toBe("checkedInAt");
   });
 });
 

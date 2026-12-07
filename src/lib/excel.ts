@@ -98,6 +98,7 @@ export interface ExcelRegistrationRow {
   email: string;
   status: RegistrationStatus;
   answers: Record<string, unknown>;
+  checkedInAt?: Date | string | null;
   createdAt: Date | string;
 }
 
@@ -151,6 +152,8 @@ export async function buildRegistrationsExcelBuffer(
     ),
     "Trạng thái",
     "Thời gian đăng ký",
+    "Check-in",
+    "Thời gian check-in",
   ];
 
   const columnValues: string[][] = headers.map(() => []);
@@ -207,6 +210,11 @@ export async function buildRegistrationsExcelBuffer(
     const safeName = sanitizeSpreadsheetCell(row.fullName);
     const safeEmail = sanitizeSpreadsheetCell(row.email);
     const registeredAt = formatVietnamDateTime(row.createdAt);
+    const isCheckedIn = Boolean(row.checkedInAt);
+    const checkInLabel = isCheckedIn ? "Đã check-in" : "Chưa check-in";
+    const checkedInAtDisplay = row.checkedInAt
+      ? formatVietnamDateTime(row.checkedInAt)
+      : "";
 
     const dynamicCells: (string | number)[] = nonSystemFields.map((field) => {
       const rawValue = row.answers[field.id];
@@ -229,6 +237,8 @@ export async function buildRegistrationsExcelBuffer(
       ...dynamicCells,
       row.status,
       registeredAt,
+      checkInLabel,
+      checkedInAtDisplay,
     ];
 
     const addedRow = worksheet.addRow(rowValues);
@@ -267,7 +277,7 @@ export async function buildRegistrationsExcelBuffer(
       }
     });
 
-    // Subtle status badge text tint on status column
+    // Subtle status badge text tint on status & check-in columns
     const statusColNumber = 4 + nonSystemFields.length;
     const statusCell = addedRow.getCell(statusColNumber);
     statusCell.font = {
@@ -275,6 +285,15 @@ export async function buildRegistrationsExcelBuffer(
       size: 11,
       bold: true,
       color: { argb: row.status === "CONFIRMED" ? "FF065F46" : "FF991B1B" },
+    };
+
+    const checkInColNumber = statusColNumber + 2;
+    const checkInCell = addedRow.getCell(checkInColNumber);
+    checkInCell.font = {
+      name: "Calibri",
+      size: 11,
+      bold: isCheckedIn,
+      color: { argb: isCheckedIn ? "FF065F46" : "FF64748B" },
     };
   });
 

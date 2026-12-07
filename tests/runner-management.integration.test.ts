@@ -23,6 +23,7 @@ import {
   getAdminEventStats,
   getAdminRegistrationById,
   listAdminEventRegistrations,
+  setAdminRegistrationCheckIn,
   submitPublicRegistration,
 } from "@/services/registration.service";
 
@@ -257,6 +258,50 @@ describe.skipIf(!hasDevDatabase)(
         distanceStat?.options.find((o) => o.optionId === opt10k.id)?.count,
       ).toBe(1);
 
+      // 5b. Race-day Admin Check-in flow: tick, filter, IDOR guard, untick, and cancel guard
+      const checkInR1 = await setAdminRegistrationCheckIn(
+        event.id,
+        r1.id,
+        true,
+      );
+      expect(checkInR1.registration.checkedIn).toBe(true);
+      expect(checkInR1.registration.checkedInAt).toBeTruthy();
+      expect(checkInR1.event.checkedInCount).toBe(1);
+
+      const checkedInList = await listAdminEventRegistrations(event.id, {
+        status: "CONFIRMED",
+        checkIn: "CHECKED_IN",
+      });
+      expect(checkedInList.meta.total).toBe(1);
+      expect(checkedInList.items[0]?.id).toBe(r1.id);
+
+      const notCheckedInList = await listAdminEventRegistrations(event.id, {
+        status: "CONFIRMED",
+        checkIn: "NOT_CHECKED_IN",
+      });
+      expect(notCheckedInList.meta.total).toBe(2);
+
+      // Cross-event check-in IDOR guard
+      await expect(
+        setAdminRegistrationCheckIn(otherEvent.id, r1.id, true),
+      ).rejects.toMatchObject({
+        code: "REGISTRATION_NOT_FOUND",
+        status: 404,
+      } satisfies Partial<AppError>);
+
+      // Untick check-in cleanly resets timestamp & counter
+      const uncheckR1 = await setAdminRegistrationCheckIn(
+        event.id,
+        r1.id,
+        false,
+      );
+      expect(uncheckR1.registration.checkedIn).toBe(false);
+      expect(uncheckR1.registration.checkedInAt).toBeNull();
+      expect(uncheckR1.event.checkedInCount).toBe(0);
+
+      // Re-tick r1 before Excel export so export verifies checked-in status
+      await setAdminRegistrationCheckIn(event.id, r1.id, true);
+
       // 6. Excel Export ignores pagination and preserves UTF-8, phone leading 0, multi-choice, formula protection
       const exportAll = await exportAdminEventRegistrationsExcel(event.id, {
         page: 1,
@@ -301,6 +346,14 @@ describe.skipIf(!hasDevDatabase)(
         cancelAdminRegistration(event.id, r3.id),
       ).rejects.toMatchObject({
         code: "REGISTRATION_ALREADY_CANCELLED",
+        status: 409,
+      } satisfies Partial<AppError>);
+
+      // Cannot check in a cancelled runner
+      await expect(
+        setAdminRegistrationCheckIn(event.id, r3.id, true),
+      ).rejects.toMatchObject({
+        code: "REGISTRATION_CANCELLED",
         status: 409,
       } satisfies Partial<AppError>);
 

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
-import { FileSliders, LayoutList, Users } from "lucide-react";
+import { ClipboardCheck, FileSliders, LayoutList, Users } from "lucide-react";
 import { WAVE_EASE } from "@/components/public/motion-primitives";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +23,12 @@ export function AdminEventTabs({ eventId }: { eventId: string }) {
       href: `${base}/registrations`,
       label: "Runners",
       icon: Users,
+      exact: false,
+    },
+    {
+      href: `${base}/checkin`,
+      label: "Check-in",
+      icon: ClipboardCheck,
       exact: false,
     },
   ] as const;

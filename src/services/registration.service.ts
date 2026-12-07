@@ -456,6 +456,8 @@ export interface AdminEventStatsDto {
   capacity: number;
   confirmedCount: number;
   cancelledCount: number;
+  checkedInCount: number;
+  checkInPercentage: number;
   totalRegistrations: number;
   remainingSlots: number;
   fillPercentage: number;
@@ -472,6 +474,7 @@ export interface AdminRegistrationEventSummary {
   capacity: number;
   confirmedCount: number;
   cancelledCount: number;
+  checkedInCount: number;
   remainingSlots: number;
   registrationEnabled: boolean;
   registrationAvailability: RegistrationAvailability;
@@ -484,6 +487,8 @@ export interface AdminRegistrationRowDto {
   fullName: string;
   email: string;
   status: RegistrationStatus;
+  checkedIn: boolean;
+  checkedInAt: string | null;
   answers: Record<string, unknown>;
   formattedAnswers: Record<string, string>;
   createdAt: string;
@@ -519,6 +524,8 @@ export interface AdminRegistrationDetailDto {
   fullName: string;
   email: string;
   status: RegistrationStatus;
+  checkedIn: boolean;
+  checkedInAt: string | null;
   createdAt: string;
   updatedAt: string;
   fieldAnswers: AdminRegistrationDetailFieldAnswer[];
@@ -531,6 +538,23 @@ export interface CancelAdminRegistrationResult {
     fullName: string;
     email: string;
     status: RegistrationStatus;
+    checkedIn: boolean;
+    checkedInAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+  event: AdminRegistrationEventSummary;
+}
+
+export interface SetAdminRegistrationCheckInResult {
+  registration: {
+    id: string;
+    eventId: string;
+    fullName: string;
+    email: string;
+    status: RegistrationStatus;
+    checkedIn: boolean;
+    checkedInAt: string | null;
     createdAt: string;
     updatedAt: string;
   };
@@ -641,6 +665,7 @@ export async function getAdminEventStats(
     where: { eventId: event.id },
     select: {
       status: true,
+      checkedInAt: true,
       answers: true,
       createdAt: true,
     },
@@ -649,6 +674,7 @@ export async function getAdminEventStats(
 
   let confirmedCount = 0;
   let cancelledCount = 0;
+  let checkedInCount = 0;
   const dateBuckets = new Map<
     string,
     { confirmed: number; cancelled: number }
@@ -657,6 +683,9 @@ export async function getAdminEventStats(
   for (const reg of registrations) {
     if (reg.status === "CONFIRMED") {
       confirmedCount += 1;
+      if (reg.checkedInAt !== null) {
+        checkedInCount += 1;
+      }
     } else {
       cancelledCount += 1;
     }
@@ -763,6 +792,10 @@ export async function getAdminEventStats(
     event.capacity > 0
       ? Math.min(100, Math.round((confirmedCount / event.capacity) * 100))
       : 0;
+  const checkInPercentage =
+    confirmedCount > 0
+      ? Math.min(100, Math.round((checkedInCount / confirmedCount) * 100))
+      : 0;
   const registrationAvailability = computeRegistrationAvailability({
     status: event.status,
     registrationEnabled: event.registrationEnabled,
@@ -779,6 +812,8 @@ export async function getAdminEventStats(
     capacity: event.capacity,
     confirmedCount,
     cancelledCount,
+    checkedInCount,
+    checkInPercentage,
     totalRegistrations: confirmedCount + cancelledCount,
     remainingSlots,
     fillPercentage,
@@ -823,17 +858,32 @@ export async function listAdminEventRegistrations(
   const formSchema = resolveEventFormSchema(event.formSchema);
   const customFields = formSchema.fields.filter((field) => !field.isSystem);
 
-  const [confirmedCount, cancelledCount] = await Promise.all([
+  const [confirmedCount, cancelledCount, checkedInCount] = await Promise.all([
     db.registration.count({
       where: { eventId: event.id, status: "CONFIRMED" },
     }),
     db.registration.count({
       where: { eventId: event.id, status: "CANCELLED" },
     }),
+    db.registration.count({
+      where: {
+        eventId: event.id,
+        status: "CONFIRMED",
+        checkedInAt: { not: null },
+      },
+    }),
   ]);
 
-  const { search, status, answerFilters, sortBy, sortOrder, page, pageSize } =
-    parsed.data;
+  const {
+    search,
+    status,
+    checkIn,
+    answerFilters,
+    sortBy,
+    sortOrder,
+    page,
+    pageSize,
+  } = parsed.data;
 
   const dynamicWhereClauses = buildDynamicAnswerWhereClauses(
     customFields,
@@ -843,6 +893,11 @@ export async function listAdminEventRegistrations(
   const where: Prisma.RegistrationWhereInput = {
     eventId: event.id,
     ...(status !== "ALL" ? { status } : {}),
+    ...(checkIn === "CHECKED_IN"
+      ? { checkedInAt: { not: null } }
+      : checkIn === "NOT_CHECKED_IN"
+        ? { checkedInAt: null }
+        : {}),
     ...(search
       ? {
           OR: [
@@ -861,7 +916,13 @@ export async function listAdminEventRegistrations(
         ? [{ email: sortOrder }, { createdAt: "desc" }, { id: "asc" }]
         : sortBy === "status"
           ? [{ status: sortOrder }, { createdAt: "desc" }, { id: "asc" }]
-          : [{ createdAt: sortOrder }, { id: "asc" }];
+          : sortBy === "checkedInAt"
+            ? [
+                { checkedInAt: { sort: sortOrder, nulls: "last" } },
+                { createdAt: "desc" },
+                { id: "asc" },
+              ]
+            : [{ createdAt: sortOrder }, { id: "asc" }];
 
   const shouldPaginate = options.paginate !== false;
   const total = await db.registration.count({ where });
@@ -894,6 +955,8 @@ export async function listAdminEventRegistrations(
       fullName: row.fullName,
       email: row.email,
       status: row.status,
+      checkedIn: row.checkedInAt !== null,
+      checkedInAt: row.checkedInAt ? row.checkedInAt.toISOString() : null,
       answers,
       formattedAnswers,
       createdAt: row.createdAt.toISOString(),
@@ -919,6 +982,7 @@ export async function listAdminEventRegistrations(
       capacity: event.capacity,
       confirmedCount,
       cancelledCount,
+      checkedInCount,
       remainingSlots,
       registrationEnabled: event.registrationEnabled,
       registrationAvailability,
@@ -993,6 +1057,10 @@ export async function getAdminRegistrationById(
     fullName: registration.fullName,
     email: registration.email,
     status: registration.status,
+    checkedIn: registration.checkedInAt !== null,
+    checkedInAt: registration.checkedInAt
+      ? registration.checkedInAt.toISOString()
+      : null,
     createdAt: registration.createdAt.toISOString(),
     updatedAt: registration.updatedAt.toISOString(),
     fieldAnswers,
@@ -1047,16 +1115,26 @@ export async function cancelAdminRegistration(
       where: { id: registration.id },
       data: {
         status: "CANCELLED",
+        checkedInAt: null,
       },
     });
 
     const nextConfirmedCount = Math.max(0, confirmedCount - 1);
-    const cancelledCount = await tx.registration.count({
-      where: {
-        eventId: event.id,
-        status: "CANCELLED",
-      },
-    });
+    const [cancelledCount, checkedInCount] = await Promise.all([
+      tx.registration.count({
+        where: {
+          eventId: event.id,
+          status: "CANCELLED",
+        },
+      }),
+      tx.registration.count({
+        where: {
+          eventId: event.id,
+          status: "CONFIRMED",
+          checkedInAt: { not: null },
+        },
+      }),
+    ]);
 
     const remainingSlots = computeRemainingSlots(
       event.capacity,
@@ -1077,6 +1155,8 @@ export async function cancelAdminRegistration(
         fullName: updated.fullName,
         email: updated.email,
         status: updated.status,
+        checkedIn: false,
+        checkedInAt: null,
         createdAt: updated.createdAt.toISOString(),
         updatedAt: updated.updatedAt.toISOString(),
       },
@@ -1088,6 +1168,117 @@ export async function cancelAdminRegistration(
         capacity: event.capacity,
         confirmedCount: nextConfirmedCount,
         cancelledCount,
+        checkedInCount,
+        remainingSlots,
+        registrationEnabled: event.registrationEnabled,
+        registrationAvailability,
+      },
+    };
+  });
+}
+
+/**
+ * Marks or unmarks a CONFIRMED runner as checked in on race day inside an event lock.
+ * Blocks check-in on CANCELLED registrations and preserves cross-event IDOR protection.
+ */
+export async function setAdminRegistrationCheckIn(
+  eventId: string,
+  registrationId: string,
+  checkedIn: boolean,
+  now: Date = new Date(),
+): Promise<SetAdminRegistrationCheckInResult> {
+  if (!isValidUuid(registrationId)) {
+    throw new AppError(
+      "REGISTRATION_NOT_FOUND",
+      "Không tìm thấy thông tin đăng ký runner.",
+      404,
+    );
+  }
+
+  return withEventLock(eventId, async ({ tx, event, confirmedCount }) => {
+    const registration = await tx.registration.findFirst({
+      where: {
+        id: registrationId,
+        eventId: event.id,
+      },
+    });
+
+    if (!registration) {
+      throw new AppError(
+        "REGISTRATION_NOT_FOUND",
+        "Không tìm thấy thông tin đăng ký runner.",
+        404,
+      );
+    }
+
+    if (registration.status === "CANCELLED") {
+      throw new AppError(
+        "REGISTRATION_CANCELLED",
+        "Không thể check-in cho runner đã hủy đăng ký.",
+        409,
+      );
+    }
+
+    const nextCheckedInAt = checkedIn ? (registration.checkedInAt ?? now) : null;
+
+    const updated = await tx.registration.update({
+      where: { id: registration.id },
+      data: {
+        checkedInAt: nextCheckedInAt,
+      },
+    });
+
+    const [cancelledCount, checkedInCount] = await Promise.all([
+      tx.registration.count({
+        where: {
+          eventId: event.id,
+          status: "CANCELLED",
+        },
+      }),
+      tx.registration.count({
+        where: {
+          eventId: event.id,
+          status: "CONFIRMED",
+          checkedInAt: { not: null },
+        },
+      }),
+    ]);
+
+    const remainingSlots = computeRemainingSlots(
+      event.capacity,
+      confirmedCount,
+    );
+    const registrationAvailability = computeRegistrationAvailability({
+      status: event.status,
+      registrationEnabled: event.registrationEnabled,
+      eventDate: event.eventDate,
+      capacity: event.capacity,
+      confirmedCount,
+    });
+
+    return {
+      registration: {
+        id: updated.id,
+        eventId: updated.eventId,
+        fullName: updated.fullName,
+        email: updated.email,
+        status: updated.status,
+        checkedIn: updated.checkedInAt !== null,
+        checkedInAt: updated.checkedInAt
+          ? updated.checkedInAt.toISOString()
+          : null,
+        createdAt: updated.createdAt.toISOString(),
+        updatedAt: updated.updatedAt.toISOString(),
+      },
+      event: {
+        id: event.id,
+        title: event.title,
+        slug: event.slug,
+        status: event.status,
+        capacity: event.capacity,
+        confirmedCount,
+        cancelledCount,
+        checkedInCount,
         remainingSlots,
         registrationEnabled: event.registrationEnabled,
         registrationAvailability,
@@ -1118,6 +1309,7 @@ export async function exportAdminEventRegistrationsExcel(
       email: item.email,
       status: item.status,
       answers: item.answers,
+      checkedInAt: item.checkedInAt,
       createdAt: item.createdAt,
     })),
   });

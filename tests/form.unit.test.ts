@@ -5,6 +5,7 @@ import {
   FORM_SCHEMA_VERSION,
   MAX_CUSTOM_FIELDS,
   SYSTEM_FIELD_IDS,
+  convertFieldType,
   createCustomField,
   createDefaultFormSchema,
   createOption,
@@ -18,6 +19,12 @@ import {
   type FormSchema,
   type RadioFormField,
 } from "@/lib/form-schema";
+import {
+  extractPlainTextFromRichText,
+  isSafeRichTextImageUrl,
+  isSafeRichTextLinkUrl,
+  sanitizeRichTextHtml,
+} from "@/lib/rich-text";
 import {
   formSchemaValidator,
   isValidPublishableFormSchema,
@@ -528,6 +535,88 @@ describe("Phase 5 Dynamic Form Schema & Validation Unit Tests", () => {
         fields: [{ id: "only_one", label: "Bad", type: "text", required: true, isSystem: false, order: 0 }],
       }),
     ).toBe(false);
+  });
+
+  it("sanitizes rich-text descriptions for Long Text fields and strips unsafe scripts, event handlers, and protocols", () => {
+    expect(isSafeRichTextLinkUrl("https://wave.justwave.vn")).toBe(true);
+    expect(isSafeRichTextLinkUrl("mailto:wave.justwave@gmail.com")).toBe(true);
+    expect(isSafeRichTextLinkUrl("javascript:alert(1)")).toBe(false);
+
+    expect(isSafeRichTextImageUrl("https://example.com/route-map.jpg")).toBe(true);
+    expect(isSafeRichTextImageUrl("/images/wave-hero-banner.jpg")).toBe(true);
+    expect(isSafeRichTextImageUrl("/images/../secret.png")).toBe(false);
+    expect(isSafeRichTextImageUrl("data:image/png;base64,AAAA")).toBe(false);
+    expect(isSafeRichTextImageUrl("javascript:alert(1)")).toBe(false);
+
+    const dirtyHtml = `
+      <p><strong>Lưu ý:</strong> Đọc <em>kỹ</em> <u>hướng dẫn</u> trước khi điền.</p>
+      <script>alert("xss")</script>
+      <p><a href="javascript:alert(1)">Link bẩn</a> và <a href="https://example.com/map" onclick="evil()">Xem bản đồ</a></p>
+      <img src="https://example.com/route.jpg" alt="Bản đồ 5KM" onerror="alert(1)" />
+      <img src="javascript:alert(2)" alt="Bad img" />
+    `;
+    const clean = sanitizeRichTextHtml(dirtyHtml);
+    expect(clean).toContain("<strong>Lưu ý:</strong>");
+    expect(clean).toContain("<em>kỹ</em>");
+    expect(clean).toContain("<u>hướng dẫn</u>");
+    expect(clean).toContain('href="https://example.com/map"');
+    expect(clean).toContain('rel="noopener noreferrer nofollow"');
+    expect(clean).toContain('<img src="https://example.com/route.jpg" alt="Bản đồ 5KM">');
+    expect(clean).not.toContain("<script");
+    expect(clean).not.toContain("alert(");
+    expect(clean).not.toContain("onclick");
+    expect(clean).not.toContain("onerror");
+    expect(clean).not.toContain("javascript:");
+
+    // Empty editor markup collapses to empty string
+    expect(sanitizeRichTextHtml("<p></p>")).toBe("");
+    expect(sanitizeRichTextHtml("<p><br></p>")).toBe("");
+
+    // Plain text preserves literals like `<`
+    expect(sanitizeRichTextHtml("Pace < 5:30 / km")).toBe("<p>Pace &lt; 5:30 / km</p>");
+
+    // All field types (text, radio, textarea, etc.) accept rich HTML up to 5000 chars and sanitize on save
+    const base = createDefaultFormSchema();
+    const longField = createCustomField("textarea", 2, {
+      label: "Ghi chú thêm",
+      description: clean,
+    });
+    const radioField = createCustomField("radio", 3, {
+      label: "Cự ly tham gia",
+      description: clean,
+      options: ["5KM", "10KM"],
+    });
+    const parsed = formSchemaValidator.safeParse({
+      version: 1,
+      fields: [...base.fields, longField, radioField],
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.fields[2]?.description).toBe(clean);
+      expect(parsed.data.fields[3]?.description).toBe(clean);
+    }
+
+    // Rejects base64 data URIs inside any field's rich-text description
+    const badBase64 = createCustomField("text", 2, {
+      label: "Bad image",
+      description: '<p><img src="data:image/png;base64,iVBORw0KGgo="></p>',
+    });
+    expect(
+      formSchemaValidator.safeParse({
+        version: 1,
+        fields: [...base.fields, badBase64],
+      }).success,
+    ).toBe(false);
+
+    // Converting field types preserves rich-text description since all field types support it
+    const converted = convertFieldType(longField, "text");
+    expect(converted.description).toBe(clean);
+
+    // Plain-text summary helper strips HTML cleanly for builder card previews
+    const previewSummary = extractPlainTextFromRichText(clean);
+    expect(previewSummary).not.toContain("<p>");
+    expect(previewSummary).toContain("Lưu ý:");
+    expect(previewSummary).toContain("[Hình ảnh]");
   });
 });
 

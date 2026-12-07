@@ -286,6 +286,8 @@ export interface SocialRunGalleryFrame {
   edition: string;
   captionVi: string;
   captionEn: string;
+  summaryVi?: string;
+  summaryEn?: string;
   location: string;
   /** Optional static path inside `/public/images/...` — update anytime with real run photos */
   imageSrc?: string;
@@ -304,6 +306,10 @@ export const SOCIAL_RUN_GALLERY_FRAMES: SocialRunGalleryFrame[] = [
     edition: "ONUS · 5KM",
     captionVi: "WAVE x ONUS Private Fitness — Đà Nẵng",
     captionEn: "WAVE x ONUS Private Fitness — Da Nang",
+    summaryVi:
+      "Khởi động cùng cả team trước giờ xuất phát 5KM tại ONUS Private Fitness, kết thúc bằng giãn cơ & cà phê kết nối.",
+    summaryEn:
+      "Full crew warm-up before our 5KM Social Run from ONUS Private Fitness, wrapped with recovery stretching & community coffee.",
     location: "9 Đảo Xanh 3, Hòa Cường",
     imageSrc: "/images/wave-hero-banner.jpg",
     imageAlt: "Cộng đồng WAVE Social Run tại ONUS Private Fitness Đà Nẵng",
@@ -314,6 +320,10 @@ export const SOCIAL_RUN_GALLERY_FRAMES: SocialRunGalleryFrame[] = [
     edition: "NOV · DAWN",
     captionVi: "Bình minh Cầu Rồng · Bờ Đông sông Hàn",
     captionEn: "Dragon Bridge Sunrise · Han River",
+    summaryVi:
+      "Đón ánh nắng đầu ngày dọc bờ Đông sông Hàn cùng 3 nhóm pacer thân thiện cho cả newbie lẫn hybrid runner.",
+    summaryEn:
+      "Chasing first light along the Han River east bank with three welcoming pace groups for first-timers and hybrid athletes.",
     location: "Trần Hưng Đạo, Sơn Trà",
     imageAlt: "Khoảnh khắc chạy bình minh Cầu Rồng cùng WAVE",
     theme: "ink",
@@ -323,6 +333,10 @@ export const SOCIAL_RUN_GALLERY_FRAMES: SocialRunGalleryFrame[] = [
     edition: "OCT · COAST",
     captionVi: "My Khe Coastal Flow · Party Pace",
     captionEn: "My Khe Coastal Flow · Party Pace",
+    summaryVi:
+      "Cung đường biển Võ Nguyên Giáp thoáng gió sáng Chủ nhật — giữ nhịp nhẹ nhàng, cười nhiều hơn chạy nhanh.",
+    summaryEn:
+      "Breezy Sunday morning coastal miles along Vo Nguyen Giap — easy conversation pace, salty air, and zero pressure.",
     location: "Biển Mỹ Khê, Đà Nẵng",
     imageAlt: "Nhóm chạy biển Mỹ Khê WAVE Social Run",
     theme: "cobalt",
@@ -332,6 +346,10 @@ export const SOCIAL_RUN_GALLERY_FRAMES: SocialRunGalleryFrame[] = [
     edition: "SEP · NIGHT",
     captionVi: "Han River Night Flow · Công viên APEC",
     captionEn: "Han River Night Flow · APEC Park",
+    summaryVi:
+      "Phiên bản chạy tối năng lượng qua trung tâm Hải Châu với ánh đèn sông Hàn và buổi mobility phục hồi cuối giờ.",
+    summaryEn:
+      "Electric evening city loop past APEC Park and river lights, followed by guided cooldown mobility.",
     location: "Bạch Đằng, Hải Châu",
     imageAlt: "Buổi chạy tối WAVE Night Flow bên sông Hàn",
     theme: "slate",
@@ -341,6 +359,10 @@ export const SOCIAL_RUN_GALLERY_FRAMES: SocialRunGalleryFrame[] = [
     edition: "AUG · HYBRID",
     captionVi: "Khởi động Mobility & Hybrid Morning",
     captionEn: "Mobility Warm-up & Hybrid Morning",
+    summaryVi:
+      "Kết hợp 5KM social pace cùng tổ hợp khởi động khớp và thử thách thể lực nhẹ — đúng tinh thần Beyond Running.",
+    summaryEn:
+      "Blending a 5KM social loop with dynamic mobility drills and a playful hybrid finisher — true Beyond Running energy.",
     location: "Khu Đảo Xanh, Đà Nẵng",
     imageAlt: "Khởi động cùng đội ngũ WAVE Hybrid Training Danang",
     theme: "tide",
@@ -350,6 +372,10 @@ export const SOCIAL_RUN_GALLERY_FRAMES: SocialRunGalleryFrame[] = [
     edition: "COMMUNITY",
     captionVi: "Post-run Coffee & Kết nối cộng đồng",
     captionEn: "Post-run Coffee & Community Hangout",
+    summaryVi:
+      "Phần đáng nhớ nhất sau mỗi vạch đích: ly cà phê sáng, những câu chuyện mới và lịch hẹn cho kỳ WAVE tiếp theo.",
+    summaryEn:
+      "The best part after the finish line: iced coffee, new running buddies, and plans for next month's WAVE Social Run.",
     location: "Đà Nẵng · @wave.justwave",
     imageAlt: "Giao lưu cà phê sau buổi chạy WAVE Social Run",
     theme: "ink",

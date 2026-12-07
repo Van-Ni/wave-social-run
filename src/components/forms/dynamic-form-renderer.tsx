@@ -2,6 +2,7 @@
 
 import type { FormEvent, ReactNode } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
+import { RichTextContent } from "@/components/forms/rich-text-content";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -378,12 +379,11 @@ export function DynamicFormRenderer({
               )}
 
               {field.description ? (
-                <p
+                <RichTextContent
                   id={descriptionId}
+                  content={field.description}
                   className="text-xs leading-relaxed text-muted-foreground"
-                >
-                  {field.description}
-                </p>
+                />
               ) : null}
             </div>
 

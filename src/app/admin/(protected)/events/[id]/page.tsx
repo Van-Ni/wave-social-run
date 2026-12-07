@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import {
   AlertTriangle,
   Calendar,
+  ClipboardCheck,
   FileSliders,
   ImageIcon,
   MapPin,
@@ -195,6 +196,12 @@ export default async function AdminEventDetailPage({
                 <Link href={`/admin/events/${event.id}/registrations`}>
                   <Users className="size-4" />
                   Quản lý Runners ({event.registeredCount})
+                </Link>
+              </Button>
+              <Button asChild size="sm">
+                <Link href={`/admin/events/${event.id}/checkin`}>
+                  <ClipboardCheck className="size-4" />
+                  Check-in ngày chạy
                 </Link>
               </Button>
             </div>

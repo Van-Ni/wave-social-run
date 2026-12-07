@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CalendarCheck2,
   CalendarDays,
+  ClipboardCheck,
   FileSliders,
   Plus,
   Ticket,
@@ -114,6 +115,12 @@ export default async function AdminDashboardPage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/admin/events/${featuredEvent.id}/checkin`}>
+                  <ClipboardCheck className="size-4" />
+                  Check-in
+                </Link>
+              </Button>
               <Button asChild variant="outline" size="sm">
                 <Link href={`/admin/events/${featuredEvent.id}/registrations`}>
                   <Users className="size-4" />

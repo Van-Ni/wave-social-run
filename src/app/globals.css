@@ -129,3 +129,126 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
+
+@keyframes wave-slide-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-wave-slide-progress {
+  transform-origin: left center;
+  animation-name: wave-slide-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.wave-richtext {
+  word-break: break-word;
+}
+
+.wave-richtext > * + * {
+  margin-top: 0.45rem;
+}
+
+.wave-richtext h3 {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--foreground);
+}
+
+.wave-richtext h4 {
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--foreground);
+}
+
+.wave-richtext p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.wave-richtext strong {
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.wave-richtext em {
+  font-style: italic;
+}
+
+.wave-richtext u {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.wave-richtext s {
+  text-decoration: line-through;
+}
+
+.wave-richtext ul {
+  list-style-type: disc;
+  padding-left: 1.25rem;
+}
+
+.wave-richtext ol {
+  list-style-type: decimal;
+  padding-left: 1.25rem;
+}
+
+.wave-richtext li + li {
+  margin-top: 0.2rem;
+}
+
+.wave-richtext blockquote {
+  border-left: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  padding-left: 0.75rem;
+  font-style: italic;
+  color: var(--muted-foreground);
+}
+
+.wave-richtext a {
+  color: var(--primary);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.wave-richtext a:hover {
+  opacity: 0.8;
+}
+
+.wave-richtext img {
+  display: block;
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+  max-height: 18rem;
+  width: auto;
+  max-width: 100%;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background-color: var(--muted);
+  object-fit: contain;
+}
+
+.wave-richtext .ProseMirror {
+  min-height: 7.5rem;
+  outline: none;
+}
+
+.wave-richtext .ProseMirror > * + * {
+  margin-top: 0.45rem;
+}
+
+.wave-richtext .ProseMirror-selectednode {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
