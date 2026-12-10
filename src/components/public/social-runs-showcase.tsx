@@ -248,7 +248,10 @@ export function SocialRunsShowcase() {
   const [isTabHidden, setIsTabHidden] = useState(false);
 
   const carouselRef = useRef<HTMLDivElement>(null);
-  const isInView = useInView(carouselRef, { amount: 0.25 });
+  const isInView = useInView(carouselRef, { amount: 0.15 });
+  const remainingMsRef = useRef(AUTOPLAY_DURATION_MS);
+  const startedAtRef = useRef<number | null>(null);
+  const lastActiveIndexRef = useRef(activeIndex);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -318,13 +321,43 @@ export function SocialRunsShowcase() {
   const activeNumber = String(activeIndex + 1).padStart(2, "0");
 
   const isAutoplayActive =
-    !prefersReducedMotion &&
+    totalFrames > 1 &&
     !isManuallyPaused &&
     !isHovering &&
     !isKeyboardFocused &&
     !isDragging &&
     !isTabHidden &&
     isInView;
+
+  useEffect(() => {
+    if (lastActiveIndexRef.current !== activeIndex) {
+      lastActiveIndexRef.current = activeIndex;
+      remainingMsRef.current = AUTOPLAY_DURATION_MS;
+      startedAtRef.current = null;
+    }
+
+    if (!isAutoplayActive) {
+      return;
+    }
+
+    const duration = Math.max(remainingMsRef.current, 0);
+    startedAtRef.current = performance.now();
+
+    const timerId = window.setTimeout(() => {
+      remainingMsRef.current = AUTOPLAY_DURATION_MS;
+      startedAtRef.current = null;
+      handleNext();
+    }, duration);
+
+    return () => {
+      window.clearTimeout(timerId);
+      if (startedAtRef.current !== null) {
+        const elapsed = performance.now() - startedAtRef.current;
+        remainingMsRef.current = Math.max(0, remainingMsRef.current - elapsed);
+        startedAtRef.current = null;
+      }
+    };
+  }, [activeIndex, isAutoplayActive, handleNext]);
 
   const photoSlotLabel =
     locale === "en" ? "Photo updating" : "Đang cập nhật ảnh";
@@ -341,9 +374,13 @@ export function SocialRunsShowcase() {
     ? locale === "en"
       ? "Paused"
       : "Đang tạm dừng"
-    : locale === "en"
-      ? "Autoplay"
-      : "Tự động chuyển";
+    : isHovering || isKeyboardFocused || isDragging
+      ? locale === "en"
+        ? "Paused"
+        : "Tạm dừng"
+      : locale === "en"
+        ? "Autoplay"
+        : "Tự động chuyển";
 
   return (
     <section
@@ -396,12 +433,10 @@ export function SocialRunsShowcase() {
                 }
               }}
               onFocus={(event) => {
-                if (
+                const isVisibleFocus =
                   event.target instanceof HTMLElement &&
-                  event.target.matches(":focus-visible")
-                ) {
-                  setIsKeyboardFocused(true);
-                }
+                  event.target.matches(":focus-visible");
+                setIsKeyboardFocused(isVisibleFocus);
               }}
               onBlur={(event) => {
                 if (!event.currentTarget.contains(event.relatedTarget)) {
@@ -438,27 +473,16 @@ export function SocialRunsShowcase() {
                           <span className="absolute inset-0 rounded-full bg-white/85" />
                         ) : null}
                         {isCurrent ? (
-                          prefersReducedMotion ? (
-                            <span className="absolute inset-0 rounded-full bg-white" />
-                          ) : (
-                            <span
-                              key={`stage-bar-${activeIndex}`}
-                              onAnimationEnd={(event) => {
-                                if (
-                                  event.animationName === "wave-slide-progress"
-                                ) {
-                                  handleNext();
-                                }
-                              }}
-                              style={{
-                                animationDuration: `${AUTOPLAY_DURATION_MS}ms`,
-                                animationPlayState: isAutoplayActive
-                                  ? "running"
-                                  : "paused",
-                              }}
-                              className="animate-wave-slide-progress absolute inset-0 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.65)]"
-                            />
-                          )
+                          <span
+                            key={`stage-bar-${activeIndex}`}
+                            style={{
+                              animationDuration: `${AUTOPLAY_DURATION_MS}ms`,
+                              animationPlayState: isAutoplayActive
+                                ? "running"
+                                : "paused",
+                            }}
+                            className="animate-wave-slide-progress absolute inset-0 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.65)]"
+                          />
                         ) : null}
                       </div>
                     );

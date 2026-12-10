@@ -37,6 +37,7 @@ model Event {
   slug                String      @unique @db.VarChar(120)
   description         String      @default("") @db.Text
   location            String      @db.VarChar(255)
+  locationMapUrl      String?     @map("location_map_url") @db.Text
   eventDate           DateTime?   @map("event_date") @db.Timestamptz(6)
   capacity            Int
   status              EventStatus @default(DRAFT)

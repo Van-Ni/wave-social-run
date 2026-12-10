@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Calendar,
   ClipboardCheck,
+  ExternalLink,
   FileSliders,
   ImageIcon,
   MapPin,
@@ -14,6 +15,7 @@ import {
 import { AdminEventDetailActions } from "@/components/admin/admin-event-detail-actions";
 import { AdminEventTabs } from "@/components/admin/admin-event-tabs";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { EventBannerImage } from "@/components/shared/event-banner-image";
 import { RegistrationProgress } from "@/components/shared/registration-progress";
 import {
   EventStatusBadge,
@@ -25,6 +27,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireAdminPage } from "@/lib/auth";
 import { formatVietnamDateTime } from "@/lib/date";
 import { AppError } from "@/lib/errors";
+import { isValidLocationMapUrl } from "@/lib/events";
 import { countCustomFields } from "@/lib/form-schema";
 import { getAdminEventById } from "@/services/event.service";
 
@@ -160,13 +163,34 @@ export default async function AdminEventDetailPage({
                   <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
                   <span>{event.location}</span>
                 </p>
+                {event.locationMapUrl &&
+                isValidLocationMapUrl(event.locationMapUrl) ? (
+                  <a
+                    href={event.locationMapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    <span>Mở trên Google Maps</span>
+                    <ExternalLink
+                      className="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                  </a>
+                ) : null}
               </div>
 
               {event.bannerUrl ? (
-                <div className="space-y-1 sm:col-span-2">
+                <div className="space-y-2 sm:col-span-2">
                   <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Banner URL / Static Asset
                   </p>
+                  <EventBannerImage
+                    src={event.bannerUrl}
+                    alt={`Banner ${event.title}`}
+                    className="aspect-[16/9] max-w-md rounded-lg border border-border"
+                    showErrorFallback
+                  />
                   <p className="font-mono-tabular flex items-center gap-1.5 break-all text-xs text-muted-foreground">
                     <ImageIcon className="size-3.5 shrink-0" />
                     <span>{event.bannerUrl}</span>

@@ -92,3 +92,42 @@ export function isValidBannerUrl(value: string): boolean {
   }
 }
 
+const GOOGLE_MAPS_HOST_PATTERN =
+  /^(?:maps\.app\.goo\.gl|g\.page|share\.google|(?:www\.)?maps\.google\.[a-z.]+)$/i;
+const GOOGLE_ROOT_HOST_PATTERN = /^(?:www\.)?google\.[a-z.]+$/i;
+
+/**
+ * Validates optional Google Maps URLs (maps.app.goo.gl, goo.gl/maps,
+ * google.* /maps, maps.google.*, g.page, share.google) using http(s) only.
+ */
+export function isValidLocationMapUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return false;
+    }
+
+    const hostname = parsed.hostname.toLowerCase();
+    const pathname = parsed.pathname.toLowerCase();
+
+    if (GOOGLE_MAPS_HOST_PATTERN.test(hostname)) {
+      return true;
+    }
+
+    if (hostname === "goo.gl") {
+      return pathname === "/maps" || pathname.startsWith("/maps/");
+    }
+
+    if (GOOGLE_ROOT_HOST_PATTERN.test(hostname)) {
+      return pathname === "/maps" || pathname.startsWith("/maps/");
+    }
+
+    return false;
+  } catch {
+    return false;
+  }
+}
+

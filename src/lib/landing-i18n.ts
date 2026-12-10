@@ -29,6 +29,11 @@ export const LANDING_COPY = {
       secondaryCta: "Xem các kỳ Social Run",
       bannerAlt: "Cộng đồng WAVE Social Run Đà Nẵng tại ONUS Private Fitness",
     },
+    sponsors: {
+      eyebrow: "Đồng hành & Tài trợ",
+      subtitle:
+        "Những thương hiệu và cộng đồng tiếp năng lượng cho mỗi kỳ WAVE Social Run",
+    },
     countdown: {
       label: "Đếm ngược tới giờ xuất phát",
       started: "Sự kiện đã bắt đầu",
@@ -154,6 +159,11 @@ export const LANDING_COPY = {
       primaryCta: "Register for Social Run",
       secondaryCta: "Explore Social Runs",
       bannerAlt: "WAVE Da Nang Social Run community at ONUS Private Fitness",
+    },
+    sponsors: {
+      eyebrow: "Partners & Sponsors",
+      subtitle:
+        "Brands and communities powering every monthly WAVE Social Run",
     },
     countdown: {
       label: "Countdown to Race Start",

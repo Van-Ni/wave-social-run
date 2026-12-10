@@ -556,6 +556,7 @@ export function FormBuilder({ initialData }: FormBuilderProps) {
       {activeTab === "preview" ? (
         <FormPreviewPanel
           eventTitle={savedData.event.title}
+          bannerUrl={savedData.event.bannerUrl}
           schema={{ version: schema.version, fields: orderedFields }}
         />
       ) : (

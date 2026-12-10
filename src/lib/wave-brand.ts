@@ -16,12 +16,12 @@ export const WAVE_BRAND = {
     facebook: {
       label: "Facebook",
       handle: "WAVE Danang",
-      href: "https://www.facebook.com/wave.justwave",
+      href: "https://www.facebook.com/profile.php?id=61593634361756",
     },
     whatsapp: {
       label: "WhatsApp",
       handle: "WAVE Community",
-      href: "https://beacons.ai/wave.justwave",
+      href: "https://chat.whatsapp.com/EZnYnrHtkfh28M4ANdteOd?s=cl&p=i&mlu=4",
     },
   },
 } as const;

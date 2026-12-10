@@ -25,6 +25,7 @@ export interface AdminEventFormDto {
     title: string;
     slug: string;
     status: EventStatus;
+    bannerUrl: string | null;
     updatedAt: string;
   };
   formSchema: FormSchema;
@@ -129,6 +130,7 @@ export async function getEventForm(eventId: string): Promise<AdminEventFormDto> 
         title: true,
         slug: true,
         status: true,
+        bannerUrl: true,
         formSchema: true,
         updatedAt: true,
       },
@@ -160,6 +162,7 @@ export async function getEventForm(eventId: string): Promise<AdminEventFormDto> 
       title: event.title,
       slug: event.slug,
       status: event.status,
+      bannerUrl: event.bannerUrl,
       updatedAt: updatedAtIso,
     },
     formSchema: normalizedSchema,
@@ -217,6 +220,7 @@ export async function updateEventForm(
         title: true,
         slug: true,
         status: true,
+        bannerUrl: true,
         updatedAt: true,
       },
     });
@@ -229,6 +233,7 @@ export async function updateEventForm(
         title: updated.title,
         slug: updated.slug,
         status: updated.status,
+        bannerUrl: updated.bannerUrl,
         updatedAt: updatedAtIso,
       },
       formSchema: nextSchema,

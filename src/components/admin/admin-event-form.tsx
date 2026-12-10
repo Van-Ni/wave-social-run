@@ -3,10 +3,18 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, AlertTriangle, Loader2, Save } from "lucide-react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  ExternalLink,
+  Loader2,
+  MapPin,
+  Save,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useAdminNavigation } from "@/components/admin/admin-navigation-context";
 import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
+import { EventBannerImage } from "@/components/shared/event-banner-image";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -18,6 +26,7 @@ import {
   formatVietnamDateTimeInput,
   formatVietnamTimeInput,
 } from "@/lib/date";
+import { isValidBannerUrl, isValidLocationMapUrl } from "@/lib/events";
 import {
   createEventSchema,
   updateEventSchema,
@@ -45,6 +54,9 @@ export function AdminEventForm({ mode, event }: AdminEventFormProps) {
   const [title, setTitle] = useState(event?.title ?? "");
   const [description, setDescription] = useState(event?.description ?? "");
   const [location, setLocation] = useState(event?.location ?? "");
+  const [locationMapUrl, setLocationMapUrl] = useState(
+    event?.locationMapUrl ?? "",
+  );
   const [eventDatePart, setEventDatePart] = useState(
     formatVietnamDateInput(event?.eventDate),
   );
@@ -73,6 +85,7 @@ export function AdminEventForm({ mode, event }: AdminEventFormProps) {
       title,
       description,
       location,
+      locationMapUrl,
       eventDate: combinedEventDate,
       capacity,
       bannerUrl,
@@ -321,24 +334,71 @@ export function AdminEventForm({ mode, event }: AdminEventFormProps) {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="event-banner-url">
-                  Banner URL hoặc đường dẫn tĩnh (tùy chọn)
+                <Label htmlFor="event-location-map-url">
+                  Link Google Maps địa điểm (tùy chọn)
                 </Label>
                 <Input
-                  id="event-banner-url"
+                  id="event-location-map-url"
+                  type="url"
                   disabled={submitting}
-                  value={bannerUrl}
-                  onChange={(e) => setBannerUrl(e.target.value)}
-                  aria-invalid={Boolean(fieldErrors.bannerUrl)}
-                  placeholder="/images/wave-hero-banner.jpg hoặc https://..."
+                  value={locationMapUrl}
+                  onChange={(e) => setLocationMapUrl(e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.locationMapUrl)}
+                  placeholder="https://maps.app.goo.gl/... hoặc https://www.google.com/maps/..."
                   className="h-10"
                 />
-                {fieldErrors.bannerUrl ? (
+                {fieldErrors.locationMapUrl ? (
                   <p className="text-xs font-medium text-destructive">
-                    {fieldErrors.bannerUrl}
+                    {fieldErrors.locationMapUrl}
                   </p>
                 ) : null}
+                {locationMapUrl.trim() &&
+                isValidLocationMapUrl(locationMapUrl) ? (
+                  <a
+                    href={locationMapUrl.trim()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 pt-0.5 text-xs font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>Mở thử trên Google Maps</span>
+                    <ExternalLink
+                      className="size-3 shrink-0"
+                      aria-hidden="true"
+                    />
+                  </a>
+                ) : null}
               </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="event-banner-url">
+                Banner URL hoặc đường dẫn tĩnh (tùy chọn)
+              </Label>
+              <Input
+                id="event-banner-url"
+                disabled={submitting}
+                value={bannerUrl}
+                onChange={(e) => setBannerUrl(e.target.value)}
+                aria-invalid={Boolean(fieldErrors.bannerUrl)}
+                placeholder="/images/wave-hero-banner.jpg hoặc https://..."
+                className="h-10"
+              />
+              {fieldErrors.bannerUrl ? (
+                <p className="text-xs font-medium text-destructive">
+                  {fieldErrors.bannerUrl}
+                </p>
+              ) : null}
+              {bannerUrl.trim() && isValidBannerUrl(bannerUrl) ? (
+                <div className="pt-1.5">
+                  <EventBannerImage
+                    src={bannerUrl}
+                    alt={title ? `Banner ${title}` : "Xem trước ảnh banner"}
+                    className="aspect-[16/9] max-w-sm rounded-lg border border-border"
+                    showErrorFallback
+                  />
+                </div>
+              ) : null}
             </div>
 
             <div className="grid gap-5 sm:grid-cols-2">

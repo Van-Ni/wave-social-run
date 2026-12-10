@@ -45,6 +45,7 @@ export interface PublicEventDto {
   title: string;
   description: string;
   location: string;
+  locationMapUrl: string | null;
   eventDate: string;
   registrationOpenAt: string | null;
   registrationCloseAt: string | null;
@@ -71,6 +72,7 @@ export interface RegistrationReceiptDto {
   eventTitle: string;
   eventDate: string;
   location: string;
+  locationMapUrl: string | null;
   fullName: string;
   email: string;
   createdAt: string;
@@ -115,6 +117,7 @@ function toPublicEventDto(
     title: event.title,
     description: event.description,
     location: event.location,
+    locationMapUrl: event.locationMapUrl,
     eventDate: event.eventDate.toISOString(),
     registrationOpenAt: event.registrationOpenAt
       ? event.registrationOpenAt.toISOString()
@@ -394,6 +397,7 @@ export async function submitPublicRegistration(
         eventTitle: event.title,
         eventDate: event.eventDate.toISOString(),
         location: event.location,
+        locationMapUrl: event.locationMapUrl,
         fullName: created.fullName,
         email: created.email,
         createdAt: created.createdAt.toISOString(),

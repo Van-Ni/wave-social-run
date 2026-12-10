@@ -22,6 +22,7 @@ export interface AdminEventDto {
   slug: string;
   description: string;
   location: string;
+  locationMapUrl: string | null;
   eventDate: string | null;
   capacity: number;
   status: EventStatus;
@@ -76,6 +77,7 @@ function toAdminEventDto(
     slug: event.slug,
     description: event.description,
     location: event.location,
+    locationMapUrl: event.locationMapUrl,
     eventDate: event.eventDate ? event.eventDate.toISOString() : null,
     capacity: event.capacity,
     status: event.status,
@@ -323,6 +325,7 @@ export async function createEvent(rawInput: unknown): Promise<AdminEventDto> {
         slug: resolvedSlug,
         description: parsed.data.description,
         location: parsed.data.location,
+        locationMapUrl: parsed.data.locationMapUrl,
         eventDate: parsed.data.eventDate,
         capacity: parsed.data.capacity,
         status: "DRAFT",
@@ -421,6 +424,7 @@ export async function updateEvent(
           slug: nextSlug,
           description: parsed.data.description,
           location: parsed.data.location,
+          locationMapUrl: parsed.data.locationMapUrl,
           eventDate: parsed.data.eventDate,
           capacity: parsed.data.capacity,
           bannerUrl: parsed.data.bannerUrl,
@@ -490,6 +494,7 @@ export async function duplicateEvent(id: string): Promise<AdminEventDto> {
       slug: newSlug,
       description: source.description,
       location: source.location,
+      locationMapUrl: source.locationMapUrl,
       capacity: source.capacity,
       bannerUrl: source.bannerUrl,
       formSchema: clonedFormSchema,
@@ -626,6 +631,7 @@ export interface PublicEventSafeDto {
   title: string;
   description: string;
   location: string;
+  locationMapUrl: string | null;
   eventDate: string;
   registrationOpenAt: string | null;
   registrationCloseAt: string | null;
@@ -686,6 +692,7 @@ export async function getPublicEventBySlug(
       title: row.title,
       description: row.description,
       location: row.location,
+      locationMapUrl: row.locationMapUrl,
       eventDate: row.eventDate.toISOString(),
       registrationOpenAt: row.registrationOpenAt
         ? row.registrationOpenAt.toISOString()

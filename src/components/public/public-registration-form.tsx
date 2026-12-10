@@ -10,15 +10,19 @@ import {
   ExternalLink,
   Lock,
   MapPin,
-  TicketX,
 } from "lucide-react";
 import { DynamicFormRenderer } from "@/components/forms/dynamic-form-renderer";
 import { useLandingLocale } from "@/components/public/landing-locale-provider";
 import { WAVE_EASE } from "@/components/public/motion-primitives";
+import { RegistrationSoldOutNotice } from "@/components/public/registration-sold-out-notice";
+import { EventBannerImage } from "@/components/shared/event-banner-image";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatVietnamDateTime } from "@/lib/date";
-import type { RegistrationAvailability } from "@/lib/events";
+import {
+  isValidLocationMapUrl,
+  type RegistrationAvailability,
+} from "@/lib/events";
 import {
   validateFormAnswers,
   type DynamicFormValues,
@@ -57,7 +61,8 @@ export function PublicRegistrationForm({
   const [availabilityOverride, setAvailabilityOverride] =
     useState<RegistrationAvailability | null>(null);
   const availability = availabilityOverride ?? event.registrationAvailability;
-  const isFormLocked = availability !== "OPEN";
+  const isSoldOut = availability === "SOLD_OUT" || event.remainingSlots <= 0;
+  const isFormLocked = isSoldOut || availability !== "OPEN";
   const [values, setValues] = useState<DynamicFormValues>({});
   const [honeypot, setHoneypot] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -171,6 +176,13 @@ export function PublicRegistrationForm({
 
   return (
     <Card className="gap-0 overflow-hidden border border-border bg-card py-0 shadow-none">
+      <EventBannerImage
+        src={event.bannerUrl}
+        alt={`Banner ${event.title}`}
+        className="aspect-[16/9] border-b border-border"
+        priority
+      />
+
       <CardHeader className="border-b border-border bg-[var(--wave-surface)] p-5">
         <div className="space-y-1">
           <p className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
@@ -182,6 +194,26 @@ export function PublicRegistrationForm({
           <p className="font-mono-tabular text-xs text-muted-foreground">
             {formatVietnamDateTime(event.eventDate)} · {event.location}
           </p>
+          {event.locationMapUrl &&
+          isValidLocationMapUrl(event.locationMapUrl) ? (
+            <div className="pt-1">
+              <a
+                href={event.locationMapUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary underline-offset-4 transition-opacity hover:underline hover:opacity-85"
+              >
+                <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {isEn ? "View on Google Maps" : "Xem trên Google Maps"}
+                </span>
+                <ExternalLink
+                  className="size-3 shrink-0"
+                  aria-hidden="true"
+                />
+              </a>
+            </div>
+          ) : null}
         </div>
       </CardHeader>
 
@@ -212,14 +244,6 @@ export function PublicRegistrationForm({
               </div>
 
               <div className="space-y-2 rounded-lg border border-border bg-[var(--wave-surface)] p-4 text-left text-xs">
-                <div className="flex items-center justify-between gap-2 border-b border-border pb-2">
-                  <span className="font-semibold uppercase tracking-wider text-muted-foreground">
-                    {isEn ? "Confirmation ID" : "Mã xác nhận"}
-                  </span>
-                  <span className="font-mono-tabular rounded bg-[var(--wave-tide-soft)] px-2 py-0.5 font-bold text-primary">
-                    WAVE-{receipt.id.slice(0, 8).toUpperCase()}
-                  </span>
-                </div>
                 <p className="font-semibold text-foreground">
                   {receipt.fullName}{" "}
                   <span className="font-mono-tabular font-normal text-muted-foreground">
@@ -230,20 +254,45 @@ export function PublicRegistrationForm({
                   <Calendar className="size-3.5 shrink-0 text-primary" />
                   {formatVietnamDateTime(receipt.eventDate)}
                 </p>
-                <p className="flex items-start gap-1.5 text-muted-foreground">
+                <div className="flex items-start gap-1.5 text-muted-foreground">
                   <MapPin className="mt-0.5 size-3.5 shrink-0 text-primary" />
-                  <span>{receipt.location}</span>
-                </p>
+                  <div className="space-y-1">
+                    <p>{receipt.location}</p>
+                    {receipt.locationMapUrl &&
+                    isValidLocationMapUrl(receipt.locationMapUrl) ? (
+                      <a
+                        href={receipt.locationMapUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-primary underline-offset-4 hover:underline"
+                      >
+                        <span>
+                          {isEn
+                            ? "Open directions on Google Maps"
+                            : "Mở chỉ đường trên Google Maps"}
+                        </span>
+                        <ExternalLink
+                          className="size-3 shrink-0"
+                          aria-hidden="true"
+                        />
+                      </a>
+                    ) : null}
+                  </div>
+                </div>
               </div>
 
               <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setReceipt(null)}
-                >
-                  {isEn ? "Register another runner" : "Đăng ký cho runner khác"}
-                </Button>
+                {!isSoldOut ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setReceipt(null)}
+                  >
+                    {isEn
+                      ? "Register another runner"
+                      : "Đăng ký cho runner khác"}
+                  </Button>
+                ) : null}
                 <Button asChild>
                   <a
                     href={WAVE_BRAND.social.instagram.href}
@@ -256,6 +305,8 @@ export function PublicRegistrationForm({
                 </Button>
               </div>
             </motion.div>
+          ) : isSoldOut ? (
+            <RegistrationSoldOutNotice key="state-sold-out" event={event} />
           ) : (
             <motion.div
               key={`state-form-${availability}`}
@@ -268,38 +319,22 @@ export function PublicRegistrationForm({
               {isFormLocked ? (
                 <div
                   role="status"
-                  className={
-                    availability === "SOLD_OUT"
-                      ? "rounded-lg border border-[var(--status-soldout-border)] bg-[var(--status-soldout-bg)] p-4 text-[var(--status-soldout-fg)]"
-                      : "rounded-lg border border-[var(--status-closed-border)] bg-[var(--status-closed-bg)] p-4 text-[var(--status-closed-fg)]"
-                  }
+                  className="rounded-lg border border-[var(--status-closed-border)] bg-[var(--status-closed-bg)] p-4 text-[var(--status-closed-fg)]"
                 >
                   <div className="flex items-start gap-3">
                     <div className="mt-0.5 shrink-0">
-                      {availability === "SOLD_OUT" ? (
-                        <TicketX className="size-5" aria-hidden="true" />
-                      ) : (
-                        <Lock className="size-5" aria-hidden="true" />
-                      )}
+                      <Lock className="size-5" aria-hidden="true" />
                     </div>
                     <div className="min-w-0 flex-1 space-y-1">
                       <h3 className="text-sm font-bold uppercase tracking-tight">
-                        {availability === "SOLD_OUT"
-                          ? isEn
-                            ? "Sold Out"
-                            : "Sự kiện đã đủ suất"
-                          : isEn
-                            ? "Registration Currently Closed"
-                            : "Cổng đăng ký đang đóng"}
+                        {isEn
+                          ? "Registration Currently Closed"
+                          : "Cổng đăng ký đang đóng"}
                       </h3>
                       <p className="text-xs leading-relaxed opacity-90">
-                        {availability === "SOLD_OUT"
-                          ? isEn
-                            ? "All spots for this Social Run have been filled. The form below is locked for preview only."
-                            : "Kỳ Social Run này đã đạt đủ số lượng runner tối đa. Biểu mẫu bên dưới hiện chỉ để xem trước và chưa thể nhập."
-                          : isEn
-                            ? "Registration for this Social Run is currently closed. You can preview the form below while registration is locked."
-                            : "Cổng đăng ký cho kỳ chạy này hiện đang đóng. Bạn có thể xem trước biểu mẫu bên dưới và theo dõi @wave.justwave để cập nhật thời điểm mở cổng."}
+                        {isEn
+                          ? "Registration for this Social Run is currently closed. You can preview the form below while registration is locked."
+                          : "Cổng đăng ký cho kỳ chạy này hiện đang đóng. Bạn có thể xem trước biểu mẫu bên dưới và theo dõi @wave.justwave để cập nhật thời điểm mở cổng."}
                       </p>
                       <div className="pt-1">
                         <a
@@ -370,19 +405,10 @@ export function PublicRegistrationForm({
                         disabled
                         className="h-12 w-full text-sm font-bold"
                       >
-                        {availability === "SOLD_OUT" ? (
-                          <>
-                            <TicketX className="size-4" aria-hidden="true" />
-                            {isEn ? "Sold Out" : "Sự kiện đã đủ suất"}
-                          </>
-                        ) : (
-                          <>
-                            <Lock className="size-4" aria-hidden="true" />
-                            {isEn
-                              ? "Registration Currently Closed"
-                              : "Cổng đăng ký đang đóng"}
-                          </>
-                        )}
+                        <Lock className="size-4" aria-hidden="true" />
+                        {isEn
+                          ? "Registration Currently Closed"
+                          : "Cổng đăng ký đang đóng"}
                       </Button>
                     </div>
                   ) : undefined

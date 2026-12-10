@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseVietnamDateTimeInput } from "@/lib/date";
-import { isValidBannerUrl } from "@/lib/events";
+import { isValidBannerUrl, isValidLocationMapUrl } from "@/lib/events";
 
 export const eventSlugSchema = z
   .string()
@@ -41,6 +41,21 @@ const optionalBannerUrlSchema = z
       "Banner URL phải bắt đầu bằng http://, https:// hoặc đường dẫn tĩnh /images/...",
   });
 
+const optionalLocationMapUrlSchema = z
+  .union([z.string(), z.null(), z.undefined()])
+  .transform((val) => {
+    if (typeof val !== "string") return null;
+    const trimmed = val.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  })
+  .refine((val) => val === null || val.length <= 2048, {
+    message: "Link Google Maps tối đa 2.048 ký tự.",
+  })
+  .refine((val) => val === null || isValidLocationMapUrl(val), {
+    message:
+      "Vui lòng nhập đường dẫn Google Maps hợp lệ (ví dụ: https://maps.app.goo.gl/... hoặc https://www.google.com/maps/...).",
+  });
+
 const baseEventFields = {
   title: z
     .string()
@@ -58,6 +73,7 @@ const baseEventFields = {
     .trim()
     .min(2, "Địa điểm không được để trống.")
     .max(255, "Địa điểm tối đa 255 ký tự."),
+  locationMapUrl: optionalLocationMapUrlSchema,
   eventDate: dateTimeFieldSchema,
   capacity: z.coerce
     .number({ invalid_type_error: "Số lượng tối đa phải là số nguyên." })

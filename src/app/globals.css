@@ -146,7 +146,26 @@
   transform-origin: left center;
   animation-name: wave-slide-progress;
   animation-timing-function: linear;
-  animation-fill-mode: forwards;
+  animation-fill-mode: both;
+}
+
+@keyframes wave-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-wave-marquee {
+  animation: wave-marquee 32s linear infinite;
+  will-change: transform;
+}
+
+.wave-marquee-group:hover .animate-wave-marquee,
+.wave-marquee-group:focus-within .animate-wave-marquee {
+  animation-play-state: paused;
 }
 
 @keyframes wave-skeleton-shimmer {

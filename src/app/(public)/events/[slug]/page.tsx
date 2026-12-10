@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Calendar, MapPin } from "lucide-react";
+import { ArrowLeft, Calendar, ExternalLink, MapPin } from "lucide-react";
 import { EventCountdown } from "@/components/public/event-countdown";
 import { Reveal } from "@/components/public/motion-primitives";
 import { PublicRegistrationForm } from "@/components/public/public-registration-form";
 import { RegistrationProgress } from "@/components/shared/registration-progress";
 import { RegistrationStatusBadge } from "@/components/shared/registration-status-badge";
 import { formatVietnamDate, formatVietnamDateTime } from "@/lib/date";
+import { isValidLocationMapUrl } from "@/lib/events";
 import {
   getPublicPublishedEventBySlug,
   listPublicPublishedEvents,
@@ -47,6 +48,8 @@ export default async function EventDetailPage({
   const otherEvents = [...upcoming, ...past]
     .filter((item) => item.slug !== event.slug)
     .slice(0, 2);
+  const displayAvailability =
+    event.remainingSlots <= 0 ? "SOLD_OUT" : event.registrationAvailability;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 md:py-12">
@@ -81,9 +84,7 @@ export default async function EventDetailPage({
               <span className="font-mono-tabular rounded bg-[var(--wave-tide)] px-2.5 py-1 text-xs font-bold uppercase tracking-[0.16em] text-white">
                 {formatVietnamDate(event.eventDate)}
               </span>
-              <RegistrationStatusBadge
-                availability={event.registrationAvailability}
-              />
+              <RegistrationStatusBadge availability={displayAvailability} />
               <span className="font-mono-tabular rounded border border-border bg-muted px-2.5 py-0.5 text-xs font-semibold text-foreground">
                 5KM
               </span>
@@ -113,7 +114,7 @@ export default async function EventDetailPage({
             <RegistrationProgress
               registered={event.registeredCount}
               capacity={event.capacity}
-              availability={event.registrationAvailability}
+              availability={displayAvailability}
             />
           </div>
 
@@ -139,6 +140,21 @@ export default async function EventDetailPage({
               <p className="mt-2 text-sm font-bold text-foreground">
                 {event.location}
               </p>
+              {event.locationMapUrl &&
+              isValidLocationMapUrl(event.locationMapUrl) ? (
+                <a
+                  href={event.locationMapUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-4 hover:underline"
+                >
+                  <span>Mở chỉ đường trên Google Maps</span>
+                  <ExternalLink
+                    className="size-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                </a>
+              ) : null}
             </div>
           </div>
         </Reveal>

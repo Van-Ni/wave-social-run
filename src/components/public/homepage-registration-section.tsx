@@ -9,6 +9,7 @@ import { PublicRegistrationForm } from "@/components/public/public-registration-
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatVietnamDate } from "@/lib/date";
+import { isValidLocationMapUrl } from "@/lib/events";
 import { WAVE_SECTION_ARRIVED_EVENT } from "@/lib/smooth-scroll";
 import { cn } from "@/lib/utils";
 import { WAVE_BRAND } from "@/lib/wave-brand";
@@ -83,7 +84,24 @@ export function HomepageRegistrationSection({
           </h2>
           {featuredEvent ? (
             <p className="text-sm text-muted-foreground sm:text-base">
-              5KM · {featuredEvent.location}
+              5KM ·{" "}
+              {featuredEvent.locationMapUrl &&
+              isValidLocationMapUrl(featuredEvent.locationMapUrl) ? (
+                <a
+                  href={featuredEvent.locationMapUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-medium text-foreground/85 underline-offset-4 transition-colors hover:text-primary hover:underline"
+                >
+                  <span>{featuredEvent.location}</span>
+                  <ExternalLink
+                    className="size-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                </a>
+              ) : (
+                featuredEvent.location
+              )}
             </p>
           ) : null}
         </Reveal>

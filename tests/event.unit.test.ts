@@ -11,6 +11,7 @@ import {
   computeRegistrationAvailability,
   computeRemainingSlots,
   isValidBannerUrl,
+  isValidLocationMapUrl,
   slugifyEventTitle,
 } from "@/lib/events";
 import { createEventSchema } from "@/lib/validations/event.schema";
@@ -50,6 +51,36 @@ describe("Phase 4 Event Management Unit Tests", () => {
       expect(isValidBannerUrl("/images/../secret.txt")).toBe(false);
       expect(isValidBannerUrl("//evil.com/x.png")).toBe(false);
     });
+
+    it("accepts valid Google Maps URLs and rejects invalid or non-Maps links", () => {
+      expect(isValidLocationMapUrl("")).toBe(true);
+      expect(
+        isValidLocationMapUrl("https://maps.app.goo.gl/abc123XYZ"),
+      ).toBe(true);
+      expect(isValidLocationMapUrl("https://goo.gl/maps/abc123XYZ")).toBe(true);
+      expect(
+        isValidLocationMapUrl(
+          "https://www.google.com/maps/place/ONUS+Private+Fitness/@16.03,108.22,17z",
+        ),
+      ).toBe(true);
+      expect(
+        isValidLocationMapUrl("https://www.google.com.vn/maps?q=16.03,108.22"),
+      ).toBe(true);
+      expect(
+        isValidLocationMapUrl("https://maps.google.com/?q=16.03,108.22"),
+      ).toBe(true);
+      expect(isValidLocationMapUrl("https://g.page/onus-danang?share")).toBe(
+        true,
+      );
+      expect(isValidLocationMapUrl("https://share.google/xyz123")).toBe(true);
+
+      expect(isValidLocationMapUrl("javascript:alert(1)")).toBe(false);
+      expect(isValidLocationMapUrl("9 Dao Xanh 3, Da Nang")).toBe(false);
+      expect(isValidLocationMapUrl("https://example.com/maps")).toBe(false);
+      expect(isValidLocationMapUrl("https://www.google.com/search?q=map")).toBe(
+        false,
+      );
+    });
   });
 
   describe("createEventSchema validation rules", () => {
@@ -66,6 +97,26 @@ describe("Phase 4 Event Management Unit Tests", () => {
     it("accepts valid event input without requiring open/close dates", () => {
       const res = createEventSchema.safeParse(validBase);
       expect(res.success).toBe(true);
+      if (res.success) {
+        expect(res.data.locationMapUrl).toBeNull();
+      }
+    });
+
+    it("parses optional locationMapUrl and rejects non-Google-Maps URLs", () => {
+      const valid = createEventSchema.safeParse({
+        ...validBase,
+        locationMapUrl: "  https://maps.app.goo.gl/abc123  ",
+      });
+      expect(valid.success).toBe(true);
+      if (valid.success) {
+        expect(valid.data.locationMapUrl).toBe("https://maps.app.goo.gl/abc123");
+      }
+
+      const invalid = createEventSchema.safeParse({
+        ...validBase,
+        locationMapUrl: "https://example.com/not-google-maps",
+      });
+      expect(invalid.success).toBe(false);
     });
 
     it("rejects missing required fields and non-positive or decimal capacity", () => {

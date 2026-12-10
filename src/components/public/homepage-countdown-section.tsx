@@ -6,6 +6,7 @@ import { useLandingLocale } from "@/components/public/landing-locale-provider";
 import { Reveal } from "@/components/public/motion-primitives";
 import { Button } from "@/components/ui/button";
 import { formatVietnamDate, formatVietnamDateTime } from "@/lib/date";
+import { isValidLocationMapUrl } from "@/lib/events";
 import { smoothScrollToSection } from "@/lib/smooth-scroll";
 import { WAVE_BRAND } from "@/lib/wave-brand";
 import type { PublicEventDto } from "@/services/registration.service";
@@ -95,13 +96,33 @@ export function HomepageCountdownSection({
               />
               {formatVietnamDateTime(featuredEvent.eventDate)}
             </span>
-            <span className="inline-flex items-center gap-2 font-medium">
-              <MapPin
-                className="size-4 shrink-0 text-white/75"
-                aria-hidden="true"
-              />
-              <span>{featuredEvent.location}</span>
-            </span>
+            {featuredEvent.locationMapUrl &&
+            isValidLocationMapUrl(featuredEvent.locationMapUrl) ? (
+              <a
+                href={featuredEvent.locationMapUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 font-medium underline-offset-4 transition-opacity hover:underline hover:opacity-90"
+              >
+                <MapPin
+                  className="size-4 shrink-0 text-white/75"
+                  aria-hidden="true"
+                />
+                <span>{featuredEvent.location}</span>
+                <ExternalLink
+                  className="size-3.5 shrink-0 text-white/75"
+                  aria-hidden="true"
+                />
+              </a>
+            ) : (
+              <span className="inline-flex items-center gap-2 font-medium">
+                <MapPin
+                  className="size-4 shrink-0 text-white/75"
+                  aria-hidden="true"
+                />
+                <span>{featuredEvent.location}</span>
+              </span>
+            )}
           </div>
 
           <div className="mt-8">

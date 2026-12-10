@@ -9,6 +9,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import { DynamicFormRenderer } from "@/components/forms/dynamic-form-renderer";
+import { EventBannerImage } from "@/components/shared/event-banner-image";
 import { WaveLogo } from "@/components/shared/wave-logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,11 +25,13 @@ import {
 
 interface FormPreviewPanelProps {
   eventTitle: string;
+  bannerUrl?: string | null;
   schema: FormSchema;
 }
 
 export function FormPreviewPanel({
   eventTitle,
+  bannerUrl,
   schema,
 }: FormPreviewPanelProps) {
   const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
@@ -138,6 +141,13 @@ export function FormPreviewPanel({
           )}
         >
           <Card className="gap-0 overflow-hidden border border-border bg-card py-0 shadow-sm">
+            <EventBannerImage
+              src={bannerUrl}
+              alt={`Banner ${eventTitle}`}
+              className="aspect-[16/9] border-b border-border"
+              errorClassName="m-4"
+              showErrorFallback
+            />
             <CardHeader className="border-b border-border bg-[var(--wave-tide)] px-5 py-5 text-white sm:px-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <WaveLogo variant="white" size="sm" />
