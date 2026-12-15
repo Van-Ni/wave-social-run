@@ -5,7 +5,11 @@ import { EventCountdown } from "@/components/public/event-countdown";
 import { useLandingLocale } from "@/components/public/landing-locale-provider";
 import { Reveal } from "@/components/public/motion-primitives";
 import { Button } from "@/components/ui/button";
-import { formatVietnamDate, formatVietnamDateTime } from "@/lib/date";
+import {
+  buildGoogleCalendarEventUrl,
+  formatVietnamDate,
+  formatVietnamDateTime,
+} from "@/lib/date";
 import { isValidLocationMapUrl } from "@/lib/events";
 import { smoothScrollToSection } from "@/lib/smooth-scroll";
 import { WAVE_BRAND } from "@/lib/wave-brand";
@@ -89,13 +93,44 @@ export function HomepageCountdownSection({
 
         <Reveal delay={0.14}>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 text-sm text-white/90 sm:flex-row sm:flex-wrap sm:gap-x-6 sm:gap-y-2">
-            <span className="font-mono-tabular inline-flex items-center gap-2 font-medium">
+            <a
+              href={buildGoogleCalendarEventUrl({
+                title: featuredEvent.title,
+                startDate: featuredEvent.eventDate,
+                location: featuredEvent.location,
+                details: [
+                  featuredEvent.description?.trim().slice(0, 600),
+                  featuredEvent.locationMapUrl &&
+                  isValidLocationMapUrl(featuredEvent.locationMapUrl)
+                    ? `Google Maps: ${featuredEvent.locationMapUrl}`
+                    : null,
+                  `WAVE Danang (${WAVE_BRAND.social.instagram.href})`,
+                ]
+                  .filter(Boolean)
+                  .join("\n\n"),
+              })}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={
+                isEn ? "Add to Google Calendar" : "Thêm vào Google Calendar"
+              }
+              aria-label={
+                isEn
+                  ? `Add ${featuredEvent.title} (${formatVietnamDateTime(featuredEvent.eventDate)}) to Google Calendar`
+                  : `Thêm ${featuredEvent.title} (${formatVietnamDateTime(featuredEvent.eventDate)}) vào Google Calendar`
+              }
+              className="font-mono-tabular inline-flex items-center gap-2 font-medium underline-offset-4 transition-opacity hover:underline hover:opacity-90"
+            >
               <Calendar
                 className="size-4 shrink-0 text-white/75"
                 aria-hidden="true"
               />
-              {formatVietnamDateTime(featuredEvent.eventDate)}
-            </span>
+              <span>{formatVietnamDateTime(featuredEvent.eventDate)}</span>
+              <ExternalLink
+                className="size-3.5 shrink-0 text-white/75"
+                aria-hidden="true"
+              />
+            </a>
             {featuredEvent.locationMapUrl &&
             isValidLocationMapUrl(featuredEvent.locationMapUrl) ? (
               <a
