@@ -41,22 +41,18 @@ export function RegistrationSoldOutNotice({
       <div className="space-y-2">
         <div className="flex items-center justify-center">
           <span className="font-mono-tabular inline-flex items-center gap-1.5 rounded-full border border-[var(--status-soldout-border)] bg-[var(--status-soldout-bg)] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--status-soldout-fg)]">
-            {isEn
-              ? `Sold Out · ${event.capacity}/${event.capacity} Spots`
-              : `Hết slot · ${event.capacity}/${event.capacity} suất`}
+            {isEn ? "Sold Out" : "Hết slot"}
           </span>
         </div>
 
         <h3 className="font-display text-xl font-bold uppercase tracking-tight text-foreground sm:text-2xl">
-          {isEn
-            ? "All Spots Have Been Filled"
-            : "Sự kiện đã hết suất đăng ký"}
+          {isEn ? "Tickets are sold out!" : "Sự kiện đã hết suất đăng ký"}
         </h3>
 
         <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground">
           {isEn
-            ? `Thank you for your interest in ${event.title}. All ${event.capacity} runner spots are full — follow WAVE channels below so you don't miss our next Social Run!`
-            : `Cảm ơn bạn đã quan tâm đến ${event.title}. Toàn bộ ${event.capacity} suất tham gia đã được đăng ký hết — theo dõi cộng đồng WAVE bên dưới để không bỏ lỡ kỳ chạy tiếp theo nhé!`}
+            ? `Thank you for your interest in ${event.title}. All tickets are sold out - Follow WAVE to not miss out on our next community events!`
+            : `Cảm ơn bạn đã quan tâm đến ${event.title}. Toàn bộ vé đã được đăng ký hết — theo dõi WAVE để không bỏ lỡ những sự kiện cộng đồng tiếp theo nhé!`}
         </p>
       </div>
 
@@ -104,8 +100,8 @@ export function RegistrationSoldOutNotice({
             rel="noopener noreferrer"
           >
             {isEn
-              ? "Follow @wave.justwave for Next Run"
-              : "Theo dõi @wave.justwave đón kỳ chạy tiếp theo"}
+              ? "Follow @wave.justwave for the next events"
+              : "Theo dõi WAVE cho những sự kiện tiếp theo"}
             <ExternalLink className="size-4" aria-hidden="true" />
           </a>
         </Button>

@@ -44,6 +44,8 @@ interface PublicRegistrationFormProps {
   idPrefix?: string;
   /** Optional parent section ID (e.g. `"register-now"`) to scroll cleanly into view on state change */
   scrollSectionId?: string;
+  /** Show event description inside the form header (set false when already rendered beside the form) */
+  showDescription?: boolean;
 }
 
 interface ApiRegistrationResponse {
@@ -61,6 +63,7 @@ export function PublicRegistrationForm({
   event,
   idPrefix = "runner-reg",
   scrollSectionId,
+  showDescription = true,
 }: PublicRegistrationFormProps) {
   const router = useRouter();
   const { locale } = useLandingLocale();
@@ -319,6 +322,11 @@ export function PublicRegistrationForm({
                 />
               </a>
             </div>
+          ) : null}
+          {showDescription && !receipt && event.description.trim() ? (
+            <p className="mt-3 border-t border-border/70 pt-3 whitespace-pre-line text-sm leading-relaxed text-foreground/85">
+              {event.description.trim()}
+            </p>
           ) : null}
         </div>
       </CardHeader>

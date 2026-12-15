@@ -160,7 +160,11 @@ export default async function EventDetailPage({
         </Reveal>
 
         <Reveal delay={0.08} className="lg:sticky lg:top-22 lg:col-span-5">
-          <PublicRegistrationForm event={event} idPrefix="event-reg" />
+          <PublicRegistrationForm
+            event={event}
+            idPrefix="event-reg"
+            showDescription={false}
+          />
         </Reveal>
       </div>
     </div>
