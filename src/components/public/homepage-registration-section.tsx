@@ -125,6 +125,7 @@ export function HomepageRegistrationSection({
               <PublicRegistrationForm
                 event={featuredEvent}
                 idPrefix="home-reg"
+                scrollSectionId="register-now"
               />
             ) : (
               <Card className="border border-border bg-card shadow-none">

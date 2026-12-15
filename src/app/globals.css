@@ -149,6 +149,104 @@
   animation-fill-mode: both;
 }
 
+@keyframes wave-stage-settle {
+  from {
+    transform: scale(1.04);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.wave-showcase-swiper .swiper-slide-active .wave-stage-zoom-media {
+  animation: wave-stage-settle 5.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.wave-coverflow-swiper {
+  overflow: visible !important;
+  padding-top: 0.75rem !important;
+  padding-bottom: 1.5rem !important;
+}
+
+.wave-coverflow-swiper .swiper-slide {
+  width: min(86vw, 380px);
+  height: auto;
+  transition: filter 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wave-coverflow-swiper .swiper-slide:not(.swiper-slide-active) {
+  filter: brightness(0.84);
+  cursor: pointer;
+}
+
+.wave-coverflow-swiper .swiper-slide:not(.swiper-slide-active):hover {
+  filter: brightness(0.95);
+}
+
+.wave-coverflow-swiper .swiper-slide-active {
+  filter: brightness(1);
+}
+
+.wave-coverflow-swiper .swiper-slide-shadow-left,
+.wave-coverflow-swiper .swiper-slide-shadow-right {
+  border-radius: 1rem;
+  pointer-events: none;
+}
+
+.wave-coverflow-swiper .swiper-slide-shadow-left {
+  background-image: linear-gradient(
+    to left,
+    rgba(4, 11, 32, 0.34),
+    rgba(4, 11, 32, 0)
+  );
+}
+
+.wave-coverflow-swiper .swiper-slide-shadow-right {
+  background-image: linear-gradient(
+    to right,
+    rgba(4, 11, 32, 0.34),
+    rgba(4, 11, 32, 0)
+  );
+}
+
+@media (min-width: 640px) {
+  .wave-coverflow-swiper {
+    padding-top: 1rem !important;
+    padding-bottom: 2rem !important;
+  }
+
+  .wave-coverflow-swiper .swiper-slide {
+    width: 520px;
+  }
+}
+
+@media (min-width: 768px) {
+  .wave-coverflow-swiper .swiper-slide {
+    width: 600px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .wave-coverflow-swiper .swiper-slide {
+    width: 660px;
+  }
+}
+
+.wave-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.wave-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wave-showcase-swiper .swiper-slide-active .wave-stage-zoom-media {
+    animation: none;
+  }
+}
+
 @keyframes wave-marquee {
   0% {
     transform: translate3d(0, 0, 0);

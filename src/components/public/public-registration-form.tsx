@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -23,6 +23,7 @@ import {
   isValidLocationMapUrl,
   type RegistrationAvailability,
 } from "@/lib/events";
+import { smoothScrollToElement } from "@/lib/smooth-scroll";
 import {
   validateFormAnswers,
   type DynamicFormValues,
@@ -37,6 +38,8 @@ import type {
 interface PublicRegistrationFormProps {
   event: PublicEventDto;
   idPrefix?: string;
+  /** Optional parent section ID (e.g. `"register-now"`) to scroll cleanly into view on state change */
+  scrollSectionId?: string;
 }
 
 interface ApiRegistrationResponse {
@@ -53,6 +56,7 @@ interface ApiRegistrationResponse {
 export function PublicRegistrationForm({
   event,
   idPrefix = "runner-reg",
+  scrollSectionId,
 }: PublicRegistrationFormProps) {
   const router = useRouter();
   const { locale } = useLandingLocale();
@@ -71,6 +75,92 @@ export function PublicRegistrationForm({
   const [receipt, setReceipt] = useState<RegistrationReceiptDto | null>(null);
 
   const submittingRef = useRef(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const cardHeaderRef = useRef<HTMLDivElement>(null);
+  const bannerErrorRef = useRef<HTMLDivElement>(null);
+  const successHeadingRef = useRef<HTMLHeadingElement>(null);
+  const pendingScrollToResultRef = useRef(false);
+
+  const scrollToRegistrationResult = useCallback(
+    (dispatchArrival = false) => {
+      if (typeof window === "undefined") return;
+
+      const sectionEl = scrollSectionId
+        ? document.getElementById(scrollSectionId)
+        : null;
+      const cardEl = cardRef.current;
+      const headerEl = cardHeaderRef.current ?? cardEl;
+
+      if (!cardEl && !sectionEl) return;
+
+      const hash = scrollSectionId ? `#${scrollSectionId}` : undefined;
+      const arrivalSectionId = dispatchArrival ? scrollSectionId : undefined;
+
+      if (sectionEl && cardEl) {
+        const sectionTop =
+          sectionEl.getBoundingClientRect().top + window.scrollY - 64;
+        const cardBottom =
+          cardEl.getBoundingClientRect().bottom + window.scrollY;
+        const fitsFromSectionTop =
+          cardBottom - sectionTop <= window.innerHeight - 16;
+
+        if (fitsFromSectionTop || !headerEl) {
+          smoothScrollToElement(sectionEl, {
+            offset: 64,
+            hash,
+            arrivalSectionId,
+          });
+          return;
+        }
+      }
+
+      if (headerEl) {
+        smoothScrollToElement(headerEl, {
+          offset: 76,
+          hash,
+          arrivalSectionId,
+        });
+      } else if (sectionEl) {
+        smoothScrollToElement(sectionEl, {
+          offset: 64,
+          hash,
+          arrivalSectionId,
+        });
+      }
+    },
+    [scrollSectionId],
+  );
+
+  const scrollToValidationFeedback = useCallback(() => {
+    if (typeof window === "undefined") return;
+    window.requestAnimationFrame(() => {
+      const firstInvalid = cardRef.current?.querySelector<HTMLElement>(
+        '[aria-invalid="true"]',
+      );
+      const target = firstInvalid ?? bannerErrorRef.current ?? cardHeaderRef.current;
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      if (rect.top < 80 || rect.bottom > window.innerHeight) {
+        smoothScrollToElement(target, { offset: 96 });
+      }
+    });
+  }, []);
+
+  function scheduleScrollToResult() {
+    pendingScrollToResultRef.current = true;
+    scrollToRegistrationResult(false);
+  }
+
+  function handleStateTransitionComplete() {
+    if (!pendingScrollToResultRef.current) return;
+    pendingScrollToResultRef.current = false;
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        scrollToRegistrationResult(true);
+        successHeadingRef.current?.focus({ preventScroll: true });
+      });
+    });
+  }
 
   function handleFieldChange(fieldId: string, value: FormAnswerValue) {
     if (isFormLocked) return;
@@ -101,6 +191,7 @@ export function PublicRegistrationForm({
           ? "Please check the highlighted fields before submitting."
           : clientValidation.message,
       );
+      scrollToValidationFeedback();
       return;
     }
 
@@ -134,11 +225,13 @@ export function PublicRegistrationForm({
         // Live state sync if event became SOLD_OUT or CLOSED right before submit
         if (code === "SOLD_OUT") {
           setAvailabilityOverride("SOLD_OUT");
+          scheduleScrollToResult();
           router.refresh();
           return;
         }
         if (code === "REGISTRATION_CLOSED") {
           setAvailabilityOverride("CLOSED");
+          scheduleScrollToResult();
           router.refresh();
           return;
         }
@@ -154,6 +247,7 @@ export function PublicRegistrationForm({
         }
 
         setFormBannerError(message);
+        scrollToValidationFeedback();
         return;
       }
 
@@ -161,6 +255,7 @@ export function PublicRegistrationForm({
       setValues({});
       setFieldErrors({});
       setFormBannerError(null);
+      scheduleScrollToResult();
       router.refresh();
     } catch {
       setFormBannerError(
@@ -168,6 +263,7 @@ export function PublicRegistrationForm({
           ? "Network error while submitting. Your entered information is safe — please try again."
           : "Lỗi kết nối mạng khi gửi đăng ký. Thông tin bạn đã điền vẫn được giữ nguyên, vui lòng thử lại.",
       );
+      scrollToValidationFeedback();
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -175,7 +271,10 @@ export function PublicRegistrationForm({
   }
 
   return (
-    <Card className="gap-0 overflow-hidden border border-border bg-card py-0 shadow-none">
+    <Card
+      ref={cardRef}
+      className="gap-0 overflow-hidden border border-border bg-card py-0 shadow-none [overflow-anchor:none]"
+    >
       <EventBannerImage
         src={event.bannerUrl}
         alt={`Banner ${event.title}`}
@@ -183,7 +282,10 @@ export function PublicRegistrationForm({
         priority
       />
 
-      <CardHeader className="border-b border-border bg-[var(--wave-surface)] p-5">
+      <CardHeader
+        ref={cardHeaderRef}
+        className="border-b border-border bg-[var(--wave-surface)] p-5"
+      >
         <div className="space-y-1">
           <p className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
             WAVE Social Run
@@ -218,13 +320,16 @@ export function PublicRegistrationForm({
       </CardHeader>
 
       <CardContent className="p-5 sm:p-6">
-        <AnimatePresence mode="wait">
+        <AnimatePresence
+          mode="wait"
+          onExitComplete={handleStateTransitionComplete}
+        >
           {receipt ? (
             <motion.div
               key="state-success"
               initial={{ opacity: 0, y: 12, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8 }}
+              exit={{ opacity: 0, y: -8, transition: { duration: 0.14 } }}
               transition={{ duration: 0.35, ease: WAVE_EASE }}
               className="space-y-5 py-2 text-center"
             >
@@ -233,7 +338,11 @@ export function PublicRegistrationForm({
               </div>
 
               <div className="space-y-1.5">
-                <h3 className="text-xl font-bold uppercase tracking-tight text-foreground">
+                <h3
+                  ref={successHeadingRef}
+                  tabIndex={-1}
+                  className="text-xl font-bold uppercase tracking-tight text-foreground outline-none"
+                >
                   {isEn ? "You're In! See You at WAVE" : "Đăng ký thành công!"}
                 </h3>
                 <p className="text-sm text-muted-foreground">
@@ -312,7 +421,7 @@ export function PublicRegistrationForm({
               key={`state-form-${availability}`}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
+              exit={{ opacity: 0, y: -6, transition: { duration: 0.12 } }}
               transition={{ duration: 0.28, ease: WAVE_EASE }}
               className="space-y-5"
             >
@@ -356,6 +465,7 @@ export function PublicRegistrationForm({
 
               {!isFormLocked && formBannerError ? (
                 <div
+                  ref={bannerErrorRef}
                   role="alert"
                   className="flex items-start gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-3 text-xs font-medium text-destructive"
                 >

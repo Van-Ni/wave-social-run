@@ -4,21 +4,24 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
   AnimatePresence,
-  LayoutGroup,
   motion,
   useInView,
   useReducedMotion,
-  type PanInfo,
+  type Variants,
 } from "framer-motion";
 import {
   ArrowUpRight,
+  Calendar,
   Camera,
   ChevronLeft,
   ChevronRight,
   MapPin,
-  Pause,
-  Play,
 } from "lucide-react";
+import { A11y, Autoplay, EffectCoverflow } from "swiper/modules";
+import { Swiper, SwiperSlide } from "swiper/react";
+import type { Swiper as SwiperInstance } from "swiper/types";
+import "swiper/css";
+import "swiper/css/effect-coverflow";
 import { useLandingLocale } from "@/components/public/landing-locale-provider";
 import {
   Reveal,
@@ -30,19 +33,39 @@ import { Button } from "@/components/ui/button";
 import {
   SOCIAL_RUN_GALLERY_FRAMES,
   type SocialRunGalleryFrame,
-} from "@/lib/mock-data";
+} from "@/lib/social-runs-gallery";
 import { cn } from "@/lib/utils";
 import { WAVE_BRAND } from "@/lib/wave-brand";
 
-const AUTOPLAY_DURATION_MS = 5500;
-const SWIPE_DISTANCE_THRESHOLD = 48;
-const SWIPE_VELOCITY_THRESHOLD = 280;
+const AUTOPLAY_DURATION_MS = 5000;
+const TRANSITION_SPEED_MS = 620;
+const REDUCED_SPEED_MS = 150;
+
+interface DeckEntry {
+  frame: SocialRunGalleryFrame;
+  frameIndex: number;
+  deckKey: string;
+}
+
+// Duplicate the 6 frames into a 12-slide ring so wide 3D Coverflow loops seamlessly
+// with flanking cards always populated on both sides without edge pop-in.
+const LOOP_DECK: DeckEntry[] = [
+  ...SOCIAL_RUN_GALLERY_FRAMES.map((frame, frameIndex) => ({
+    frame,
+    frameIndex,
+    deckKey: `a-${frame.id}`,
+  })),
+  ...SOCIAL_RUN_GALLERY_FRAMES.map((frame, frameIndex) => ({
+    frame,
+    frameIndex,
+    deckKey: `b-${frame.id}`,
+  })),
+];
 
 interface PosterThemeStyle {
   canvas: string;
   glowPrimary: string;
   glowSecondary: string;
-  thumb: string;
   stroke: string;
 }
 
@@ -52,15 +75,13 @@ const POSTER_THEMES: Record<SocialRunGalleryFrame["theme"], PosterThemeStyle> = 
       "bg-[linear-gradient(135deg,#0036FF_0%,#0024B8_52%,#061133_100%)]",
     glowPrimary: "bg-[#60A5FA]/35",
     glowSecondary: "bg-[#0036FF]/45",
-    thumb: "bg-[linear-gradient(135deg,#0036FF_0%,#001E8C_100%)]",
     stroke: "rgba(255,255,255,0.22)",
   },
   ink: {
     canvas:
       "bg-[linear-gradient(135deg,#0B1120_0%,#111B36_55%,#060A14_100%)]",
     glowPrimary: "bg-[#0036FF]/45",
-    glowSecondary: "bg-[#38BDF8]/20",
-    thumb: "bg-[linear-gradient(135deg,#172554_0%,#0A0D14_100%)]",
+    glowSecondary: "bg-[#38BDF8]/22",
     stroke: "rgba(96,165,250,0.26)",
   },
   cobalt: {
@@ -68,7 +89,6 @@ const POSTER_THEMES: Record<SocialRunGalleryFrame["theme"], PosterThemeStyle> = 
       "bg-[linear-gradient(135deg,#001F9E_0%,#0A2BD6_48%,#071336_100%)]",
     glowPrimary: "bg-[#38BDF8]/30",
     glowSecondary: "bg-[#818CF8]/30",
-    thumb: "bg-[linear-gradient(135deg,#0A2BD6_0%,#071336_100%)]",
     stroke: "rgba(255,255,255,0.2)",
   },
   slate: {
@@ -76,72 +96,60 @@ const POSTER_THEMES: Record<SocialRunGalleryFrame["theme"], PosterThemeStyle> = 
       "bg-[linear-gradient(135deg,#121A2F_0%,#1B2848_50%,#090E1C_100%)]",
     glowPrimary: "bg-[#0036FF]/40",
     glowSecondary: "bg-[#60A5FA]/20",
-    thumb: "bg-[linear-gradient(135deg,#1E293B_0%,#0F172A_100%)]",
     stroke: "rgba(147,197,253,0.24)",
   },
 };
 
-const stageSlideVariants = {
-  enter: ({
-    dir,
-    reduced,
-  }: {
-    dir: number;
-    reduced: boolean;
-  }) =>
-    reduced
-      ? { opacity: 0, x: 0, scale: 1 }
-      : {
-          opacity: 0,
-          x: dir > 0 ? "6%" : "-6%",
-          scale: 1.045,
-        },
-  center: ({ reduced }: { dir: number; reduced: boolean }) => ({
+const detailContainerVariants: Variants = {
+  hidden: { opacity: 0 },
+  visible: (reduced: boolean) => ({
     opacity: 1,
-    x: "0%",
-    scale: 1,
     transition: reduced
-      ? { duration: 0.15 }
+      ? { duration: 0.12 }
       : {
-          opacity: { duration: 0.45, ease: WAVE_EASE },
-          x: { duration: 0.62, ease: WAVE_EASE },
-          scale: { duration: 0.72, ease: WAVE_EASE },
+          staggerChildren: 0.06,
+          delayChildren: 0.04,
         },
   }),
-  exit: ({
-    dir,
-    reduced,
-  }: {
-    dir: number;
-    reduced: boolean;
-  }) =>
-    reduced
-      ? { opacity: 0, x: 0, scale: 1, transition: { duration: 0.12 } }
-      : {
-          opacity: 0,
-          x: dir > 0 ? "-5%" : "5%",
-          scale: 0.985,
-          transition: {
-            opacity: { duration: 0.36, ease: WAVE_EASE },
-            x: { duration: 0.48, ease: WAVE_EASE },
-            scale: { duration: 0.48, ease: WAVE_EASE },
-          },
-        },
+  exit: (reduced: boolean) => ({
+    opacity: 0,
+    y: reduced ? 0 : -4,
+    transition: { duration: reduced ? 0.08 : 0.14, ease: WAVE_EASE },
+  }),
+};
+
+const detailItemVariants: Variants = {
+  hidden: (reduced: boolean) => ({
+    opacity: 0,
+    y: reduced ? 0 : 10,
+  }),
+  visible: (reduced: boolean) => ({
+    opacity: 1,
+    y: 0,
+    transition: reduced
+      ? { duration: 0.12 }
+      : { duration: 0.36, ease: WAVE_EASE },
+  }),
 };
 
 function EditorialPosterCanvas({
   frame,
   slideNumber,
-  reducedMotion,
+  caption,
 }: {
   frame: SocialRunGalleryFrame;
   slideNumber: string;
-  reducedMotion: boolean;
+  caption: string;
 }) {
   const palette = POSTER_THEMES[frame.theme];
 
   return (
-    <div className={cn("relative h-full w-full overflow-hidden", palette.canvas)}>
+    <div
+      className={cn(
+        "wave-stage-zoom-media relative flex h-full w-full flex-col justify-end overflow-hidden p-6 will-change-transform",
+        palette.canvas,
+      )}
+    >
       {/* Subtle athletic micro-dot grid */}
       <div
         aria-hidden="true"
@@ -153,17 +161,11 @@ function EditorialPosterCanvas({
         }}
       />
 
-      {/* Atmospheric layered glows */}
-      <motion.div
+      {/* Atmospheric layered cobalt glows */}
+      <div
         aria-hidden="true"
-        animate={
-          reducedMotion
-            ? undefined
-            : { x: ["-3%", "4%", "-3%"], y: ["-2%", "3%", "-2%"] }
-        }
-        transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
         className={cn(
-          "pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full blur-3xl will-change-transform",
+          "pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full blur-3xl",
           palette.glowPrimary,
         )}
       />
@@ -199,13 +201,7 @@ function EditorialPosterCanvas({
           stroke="rgba(255,255,255,0.1)"
           strokeWidth="1"
         />
-        <circle
-          cx="440"
-          cy="270"
-          r="5"
-          fill="#FFFFFF"
-          fillOpacity="0.65"
-        />
+        <circle cx="440" cy="270" r="5" fill="#FFFFFF" fillOpacity="0.65" />
         <circle
           cx="440"
           cy="270"
@@ -218,16 +214,19 @@ function EditorialPosterCanvas({
       {/* Architectural edition index watermark */}
       <span
         aria-hidden="true"
-        className="font-display pointer-events-none absolute right-5 top-12 select-none text-[7.5rem] font-bold leading-none tracking-tighter text-white/[0.08] sm:right-8 sm:top-10 sm:text-[10.5rem]"
+        className="font-display pointer-events-none absolute right-6 top-10 select-none text-[6.5rem] font-bold leading-none tracking-tighter text-white/[0.1] sm:text-[9.5rem]"
       >
         {slideNumber}
       </span>
 
-      {/* Readability bottom scrim */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050A1B]/82 via-[#050A1B]/22 to-transparent"
-      />
+      <div className="relative z-10 max-w-md space-y-1.5 text-white">
+        <span className="font-mono-tabular inline-block rounded-md border border-white/25 bg-white/12 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/95">
+          {frame.edition}
+        </span>
+        <p className="font-display text-xl font-bold leading-tight tracking-tight sm:text-2xl">
+          {caption}
+        </p>
+      </div>
     </div>
   );
 }
@@ -238,20 +237,16 @@ export function SocialRunsShowcase() {
   const prefersReducedMotion = Boolean(useReducedMotion());
 
   const totalFrames = SOCIAL_RUN_GALLERY_FRAMES.length;
-  const [[activeIndex, direction], setSlideState] = useState<[number, number]>([
-    0, 1,
-  ]);
-  const [isManuallyPaused, setIsManuallyPaused] = useState(false);
+  const totalDeckSlides = LOOP_DECK.length;
+  const [activeIndex, setActiveIndex] = useState(0);
   const [isHovering, setIsHovering] = useState(false);
   const [isKeyboardFocused, setIsKeyboardFocused] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
   const [isTabHidden, setIsTabHidden] = useState(false);
 
   const carouselRef = useRef<HTMLDivElement>(null);
+  const swiperRef = useRef<SwiperInstance | null>(null);
+  const stageProgressBarRef = useRef<HTMLSpanElement | null>(null);
   const isInView = useInView(carouselRef, { amount: 0.15 });
-  const remainingMsRef = useRef(AUTOPLAY_DURATION_MS);
-  const startedAtRef = useRef<number | null>(null);
-  const lastActiveIndexRef = useRef(activeIndex);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -264,123 +259,139 @@ export function SocialRunsShowcase() {
     };
   }, []);
 
-  const goToSlide = useCallback(
-    (targetIndex: number, explicitDirection?: number) => {
-      setSlideState(([currentIndex]) => {
-        const normalized =
-          ((targetIndex % totalFrames) + totalFrames) % totalFrames;
-        if (normalized === currentIndex) {
-          return [currentIndex, explicitDirection ?? 1];
-        }
-        const computedDirection =
-          explicitDirection ?? (normalized > currentIndex ? 1 : -1);
-        return [normalized, computedDirection];
-      });
+  const isAutoplayActive =
+    totalFrames > 1 &&
+    !isHovering &&
+    !isKeyboardFocused &&
+    !isTabHidden &&
+    isInView;
+
+  const isAutoplayActiveRef = useRef(isAutoplayActive);
+  isAutoplayActiveRef.current = isAutoplayActive;
+
+  const setProgressBars = useCallback((ratio: number) => {
+    const clamped = Math.min(1, Math.max(0, ratio));
+    if (stageProgressBarRef.current) {
+      stageProgressBarRef.current.style.transform = `scaleX(${clamped})`;
+    }
+  }, []);
+
+  // Keep Swiper's Autoplay controller strictly synchronized with hover/focus/in-view state.
+  // Using stop()/start() avoids Swiper's internal pause() auto-resuming on slide transitions.
+  const syncSwiperAutoplay = useCallback((shouldRun: boolean) => {
+    const swiper = swiperRef.current;
+    if (!swiper || swiper.destroyed || !swiper.autoplay) return;
+
+    if (shouldRun) {
+      if (!swiper.autoplay.running) {
+        swiper.autoplay.start();
+      } else if (swiper.autoplay.paused) {
+        swiper.autoplay.resume();
+      }
+    } else if (swiper.autoplay.running) {
+      swiper.autoplay.stop();
+    }
+  }, []);
+
+  useEffect(() => {
+    syncSwiperAutoplay(isAutoplayActive);
+  }, [isAutoplayActive, syncSwiperAutoplay]);
+
+  const restartAutoplayDelay = useCallback(() => {
+    setProgressBars(0);
+    const swiper = swiperRef.current;
+    if (!swiper || swiper.destroyed || !swiper.autoplay) return;
+    if (isAutoplayActiveRef.current) {
+      swiper.autoplay.stop();
+      swiper.autoplay.start();
+    }
+  }, [setProgressBars]);
+
+  const handleSwiperInit = useCallback(
+    (swiper: SwiperInstance) => {
+      swiperRef.current = swiper;
+      syncSwiperAutoplay(isAutoplayActiveRef.current);
     },
-    [totalFrames],
+    [syncSwiperAutoplay],
+  );
+
+  const handleSlideChange = useCallback(
+    (swiper: SwiperInstance) => {
+      const normalized =
+        ((swiper.realIndex % totalFrames) + totalFrames) % totalFrames;
+      setActiveIndex(normalized);
+      setProgressBars(0);
+    },
+    [setProgressBars, totalFrames],
+  );
+
+  const handleAutoplayTimeLeft = useCallback(
+    (_swiper: SwiperInstance, _timeLeft: number, percentage: number) => {
+      setProgressBars(1 - percentage);
+    },
+    [setProgressBars],
+  );
+
+  // Pick the nearest copy of targetFrameIndex in the 12-slide ring so 3D rotation takes the shortest path
+  const goToSlide = useCallback(
+    (targetFrameIndex: number) => {
+      const swiper = swiperRef.current;
+      if (!swiper || swiper.destroyed) return;
+
+      const currentReal = swiper.realIndex;
+      const candA = targetFrameIndex;
+      const candB = targetFrameIndex + totalFrames;
+      const dist = (from: number, to: number) => {
+        const diff = Math.abs(from - to);
+        return Math.min(diff, totalDeckSlides - diff);
+      };
+      const bestTarget =
+        dist(currentReal, candA) <= dist(currentReal, candB) ? candA : candB;
+
+      swiper.slideToLoop(bestTarget);
+      restartAutoplayDelay();
+    },
+    [restartAutoplayDelay, totalDeckSlides, totalFrames],
   );
 
   const handleNext = useCallback(() => {
-    setSlideState(([currentIndex]) => [(currentIndex + 1) % totalFrames, 1]);
-  }, [totalFrames]);
+    const swiper = swiperRef.current;
+    if (!swiper || swiper.destroyed) return;
+    swiper.slideNext();
+    restartAutoplayDelay();
+  }, [restartAutoplayDelay]);
 
   const handlePrev = useCallback(() => {
-    setSlideState(([currentIndex]) => [
-      (currentIndex - 1 + totalFrames) % totalFrames,
-      -1,
-    ]);
-  }, [totalFrames]);
-
-  const handleDragEnd = useCallback(
-    (
-      _event: MouseEvent | TouchEvent | PointerEvent,
-      info: PanInfo,
-    ) => {
-      setIsDragging(false);
-      if (
-        info.offset.x < -SWIPE_DISTANCE_THRESHOLD ||
-        info.velocity.x < -SWIPE_VELOCITY_THRESHOLD
-      ) {
-        handleNext();
-      } else if (
-        info.offset.x > SWIPE_DISTANCE_THRESHOLD ||
-        info.velocity.x > SWIPE_VELOCITY_THRESHOLD
-      ) {
-        handlePrev();
-      }
-    },
-    [handleNext, handlePrev],
-  );
+    const swiper = swiperRef.current;
+    if (!swiper || swiper.destroyed) return;
+    swiper.slidePrev();
+    restartAutoplayDelay();
+  }, [restartAutoplayDelay]);
 
   const activeFrame =
     SOCIAL_RUN_GALLERY_FRAMES[activeIndex] ?? SOCIAL_RUN_GALLERY_FRAMES[0]!;
   const activeCaption =
     locale === "en" ? activeFrame.captionEn : activeFrame.captionVi;
+  const activeLead =
+    locale === "en" ? activeFrame.leadEn : activeFrame.leadVi;
   const activeSummary =
     locale === "en" ? activeFrame.summaryEn : activeFrame.summaryVi;
+  const activeLocation =
+    locale === "en" ? activeFrame.locationEn : activeFrame.locationVi;
+  const activeScheduleTitle =
+    locale === "en" ? activeFrame.scheduleTitleEn : activeFrame.scheduleTitleVi;
+  const activeAlbumLabel =
+    locale === "en"
+      ? (activeFrame.albumLabelEn ?? "View Event Photos")
+      : (activeFrame.albumLabelVi ?? "Xem ảnh sự kiện");
   const activeNumber = String(activeIndex + 1).padStart(2, "0");
-
-  const isAutoplayActive =
-    totalFrames > 1 &&
-    !isManuallyPaused &&
-    !isHovering &&
-    !isKeyboardFocused &&
-    !isDragging &&
-    !isTabHidden &&
-    isInView;
-
-  useEffect(() => {
-    if (lastActiveIndexRef.current !== activeIndex) {
-      lastActiveIndexRef.current = activeIndex;
-      remainingMsRef.current = AUTOPLAY_DURATION_MS;
-      startedAtRef.current = null;
-    }
-
-    if (!isAutoplayActive) {
-      return;
-    }
-
-    const duration = Math.max(remainingMsRef.current, 0);
-    startedAtRef.current = performance.now();
-
-    const timerId = window.setTimeout(() => {
-      remainingMsRef.current = AUTOPLAY_DURATION_MS;
-      startedAtRef.current = null;
-      handleNext();
-    }, duration);
-
-    return () => {
-      window.clearTimeout(timerId);
-      if (startedAtRef.current !== null) {
-        const elapsed = performance.now() - startedAtRef.current;
-        remainingMsRef.current = Math.max(0, remainingMsRef.current - elapsed);
-        startedAtRef.current = null;
-      }
-    };
-  }, [activeIndex, isAutoplayActive, handleNext]);
+  const totalFormatted = String(totalFrames).padStart(2, "0");
 
   const photoSlotLabel =
     locale === "en" ? "Photo updating" : "Đang cập nhật ảnh";
-  const prevLabel = locale === "en" ? "Previous highlight" : "Kỳ chạy trước";
-  const nextLabel = locale === "en" ? "Next highlight" : "Kỳ chạy tiếp theo";
-  const pauseLabel = isManuallyPaused
-    ? locale === "en"
-      ? "Resume slideshow"
-      : "Tiếp tục tự động chuyển"
-    : locale === "en"
-      ? "Pause slideshow"
-      : "Tạm dừng tự động chuyển";
-  const statusText = isManuallyPaused
-    ? locale === "en"
-      ? "Paused"
-      : "Đang tạm dừng"
-    : isHovering || isKeyboardFocused || isDragging
-      ? locale === "en"
-        ? "Paused"
-        : "Tạm dừng"
-      : locale === "en"
-        ? "Autoplay"
-        : "Tự động chuyển";
+  const prevLabel = locale === "en" ? "Previous Social Run" : "Kỳ chạy trước";
+  const nextLabel =
+    locale === "en" ? "Next Social Run" : "Kỳ chạy tiếp theo";
 
   return (
     <section
@@ -412,450 +423,383 @@ export function SocialRunsShowcase() {
             </a>
           </Button>
         </Reveal>
+      </div>
 
-        {/* Editorial Spotlight Stage + Interactive Chapter Rail */}
-        <Reveal delay={0.08} className="mt-8">
-          <LayoutGroup id="wave-social-runs-showcase">
+      {/* Photo-First 3D Coverflow Carousel Region */}
+      <Reveal delay={0.08} className="mt-6 sm:mt-8">
+        <div
+          ref={carouselRef}
+            role="region"
+            aria-roledescription="carousel"
+            aria-label={
+              locale === "en"
+                ? "WAVE Social Run 3D highlights carousel"
+                : "Trình chiếu 3D các kỳ WAVE Social Run"
+            }
+            onPointerEnter={(event) => {
+              if (event.pointerType === "mouse") {
+                setIsHovering(true);
+              }
+            }}
+            onPointerLeave={(event) => {
+              if (event.pointerType === "mouse") {
+                setIsHovering(false);
+              }
+            }}
+            onFocus={(event) => {
+              const isVisibleFocus =
+                event.target instanceof HTMLElement &&
+                event.target.matches(":focus-visible");
+              setIsKeyboardFocused(isVisibleFocus);
+            }}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) {
+                setIsKeyboardFocused(false);
+              }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowRight") {
+                event.preventDefault();
+                handleNext();
+              } else if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                handlePrev();
+              } else if (event.key === "Home") {
+                event.preventDefault();
+                goToSlide(0);
+              } else if (event.key === "End") {
+                event.preventDefault();
+                goToSlide(totalFrames - 1);
+              }
+            }}
+            className="min-w-0"
+          >
+            {/* Screen-reader live announcement for current slide */}
+            <p className="sr-only" aria-live="polite" aria-atomic="true">
+              {`${activeNumber} / ${totalFormatted}: ${activeCaption}`}
+            </p>
+
+            {/* Pure Unobstructed 3D Coverflow Photo Stage */}
             <div
-              ref={carouselRef}
-              role="region"
-              aria-roledescription="carousel"
-              aria-label="WAVE Social Run photo highlights"
-              tabIndex={0}
-              onPointerEnter={(event) => {
-                if (event.pointerType === "mouse") {
-                  setIsHovering(true);
-                }
-              }}
-              onPointerLeave={(event) => {
-                if (event.pointerType === "mouse") {
-                  setIsHovering(false);
-                }
-              }}
-              onFocus={(event) => {
-                const isVisibleFocus =
-                  event.target instanceof HTMLElement &&
-                  event.target.matches(":focus-visible");
-                setIsKeyboardFocused(isVisibleFocus);
-              }}
-              onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) {
-                  setIsKeyboardFocused(false);
-                }
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "ArrowRight") {
-                  event.preventDefault();
-                  handleNext();
-                } else if (event.key === "ArrowLeft") {
-                  event.preventDefault();
-                  handlePrev();
-                }
-              }}
-              className="grid gap-4 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:grid-cols-12 lg:items-stretch lg:gap-5"
+              id="wave-social-run-stage"
+              role="tabpanel"
+              aria-label={activeCaption}
+              className="relative mx-auto max-w-7xl overflow-hidden"
             >
-              {/* Main Cinematic Stage (Left 8 cols on desktop, full width on mobile) */}
-              <div className="relative min-h-[296px] overflow-hidden rounded-2xl border border-border/80 bg-[var(--wave-ink)] shadow-lg shadow-[#0A0D14]/10 sm:aspect-[16/10] sm:min-h-0 lg:col-span-8 lg:aspect-auto lg:min-h-[456px]">
-                {/* Top segmented story progress indicators */}
+              {/* Floating Side Navigation Arrows */}
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label={prevLabel}
+                onClick={handlePrev}
+                className="absolute left-2 top-1/2 z-30 inline-flex size-9 -translate-y-1/2 rounded-full border-border/90 bg-background/95 shadow-lg backdrop-blur-xs transition-all hover:scale-105 hover:border-primary hover:bg-background hover:text-primary md:left-3 md:size-11 lg:left-6"
+              >
+                <ChevronLeft className="size-4 md:size-5" />
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label={nextLabel}
+                onClick={handleNext}
+                className="absolute right-2 top-1/2 z-30 inline-flex size-9 -translate-y-1/2 rounded-full border-border/90 bg-background/95 shadow-lg backdrop-blur-xs transition-all hover:scale-105 hover:border-primary hover:bg-background hover:text-primary md:right-3 md:size-11 lg:right-6"
+              >
+                <ChevronRight className="size-4 md:size-5" />
+              </Button>
+
+              <Swiper
+                modules={[Autoplay, EffectCoverflow, A11y]}
+                effect="coverflow"
+                centeredSlides
+                slidesPerView="auto"
+                slideToClickedSlide
+                loop
+                grabCursor
+                speed={
+                  prefersReducedMotion ? REDUCED_SPEED_MS : TRANSITION_SPEED_MS
+                }
+                coverflowEffect={
+                  prefersReducedMotion
+                    ? {
+                        rotate: 0,
+                        stretch: 0,
+                        depth: 0,
+                        scale: 0.94,
+                        modifier: 1,
+                        slideShadows: false,
+                      }
+                    : {
+                        rotate: 20,
+                        stretch: 44,
+                        depth: 165,
+                        scale: 0.86,
+                        modifier: 1,
+                        slideShadows: true,
+                      }
+                }
+                autoplay={
+                  totalFrames > 1
+                    ? {
+                        delay: AUTOPLAY_DURATION_MS,
+                        disableOnInteraction: false,
+                        pauseOnMouseEnter: false,
+                      }
+                    : false
+                }
+                a11y={{
+                  prevSlideMessage: prevLabel,
+                  nextSlideMessage: nextLabel,
+                }}
+                onSwiper={handleSwiperInit}
+                onRealIndexChange={handleSlideChange}
+                onAutoplayTimeLeft={handleAutoplayTimeLeft}
+                className="wave-showcase-swiper wave-coverflow-swiper"
+              >
+                {LOOP_DECK.map(({ frame, frameIndex, deckKey }) => {
+                  const slideNum = String(frameIndex + 1).padStart(2, "0");
+                  const caption =
+                    locale === "en" ? frame.captionEn : frame.captionVi;
+                  const altText =
+                    locale === "en" ? frame.imageAltEn : frame.imageAltVi;
+
+                  return (
+                    <SwiperSlide key={deckKey}>
+                      {({ isActive }) => (
+                        <figure
+                          className={cn(
+                            "relative m-0 aspect-[3/2] w-full overflow-hidden rounded-2xl border bg-[var(--wave-ink)] transition-shadow duration-500",
+                            isActive
+                              ? "border-primary/40 shadow-[0_22px_50px_-16px_rgba(0,54,255,0.28)]"
+                              : "border-black/15 shadow-lg shadow-black/15",
+                          )}
+                        >
+                          {/* Top Segmented Story Progress Bar on Active Card */}
+                          {isActive ? (
+                            <div
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-x-3.5 top-3 z-20 flex gap-1.5 sm:inset-x-5 sm:top-3.5"
+                            >
+                              {SOCIAL_RUN_GALLERY_FRAMES.map((item, idx) => {
+                                const isCompleted = idx < activeIndex;
+                                const isCurrentBar = idx === activeIndex;
+                                return (
+                                  <div
+                                    key={item.id}
+                                    className="relative h-[3px] flex-1 overflow-hidden rounded-full bg-black/30 backdrop-blur-xs"
+                                  >
+                                    {isCompleted ? (
+                                      <span className="absolute inset-0 rounded-full bg-white/90" />
+                                    ) : null}
+                                    {isCurrentBar ? (
+                                      <span
+                                        key={`stage-bar-${deckKey}-${activeIndex}`}
+                                        ref={stageProgressBarRef}
+                                        style={{ transform: "scaleX(0)" }}
+                                        className="absolute inset-0 origin-left rounded-full bg-white shadow-[0_0_8px_rgba(0,54,255,0.65)] will-change-transform"
+                                      />
+                                    ) : null}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : null}
+
+                          {/* Crystal-Clear Unobstructed Photo (ZERO dark fog over subjects) */}
+                          {frame.imageSrc ? (
+                            <div className="wave-stage-zoom-media relative h-full w-full will-change-transform">
+                              <Image
+                                src={frame.imageSrc}
+                                alt={altText}
+                                fill
+                                quality={95}
+                                priority={deckKey === "a-gallery-01"}
+                                draggable={false}
+                                sizes="(max-width: 640px) 92vw, 760px"
+                                className="object-cover object-center"
+                              />
+                            </div>
+                          ) : (
+                            <EditorialPosterCanvas
+                              frame={frame}
+                              slideNumber={slideNum}
+                              caption={caption}
+                            />
+                          )}
+
+                          {/* Minimal Corner Badges (never obscuring subjects) */}
+                          <div
+                            className={cn(
+                              "pointer-events-none absolute inset-x-3.5 z-20 flex items-center justify-between gap-2 sm:inset-x-5",
+                              isActive ? "top-7" : "top-3.5",
+                            )}
+                          >
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono-tabular rounded-full bg-black/55 px-2.5 py-0.5 text-[10px] font-bold tracking-[0.14em] text-white backdrop-blur-xs">
+                                {slideNum} / {totalFormatted}
+                              </span>
+                              {!frame.imageSrc ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2.5 py-0.5 text-[10px] font-medium text-white/90 backdrop-blur-xs">
+                                  <Camera
+                                    className="size-3"
+                                    aria-hidden="true"
+                                  />
+                                  {photoSlotLabel}
+                                </span>
+                              ) : null}
+                            </div>
+
+                            <span className="rounded-md bg-black/40 px-2 py-1 backdrop-blur-xs">
+                              <WaveLogo variant="white" size="sm" />
+                            </span>
+                          </div>
+
+                          {/* Subtle bottom corner badge on flanking cards only */}
+                          {!isActive && frame.imageSrc ? (
+                            <figcaption className="pointer-events-none absolute bottom-3 left-3.5 right-3.5 z-20 flex items-center">
+                              <span className="font-mono-tabular truncate rounded-full bg-black/60 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white backdrop-blur-xs">
+                                {frame.edition}
+                              </span>
+                            </figcaption>
+                          ) : null}
+                        </figure>
+                      )}
+                    </SwiperSlide>
+                  );
+                })}
+              </Swiper>
+            </div>
+
+            {/* Clean Editorial Info Card */}
+            <div className="mx-auto mt-2 max-w-6xl px-4 sm:px-6">
+              {/* Active Event Story Panel (crisp typography on clean white surface) */}
+              <div className="relative overflow-hidden rounded-2xl border border-border bg-background p-5 shadow-xs sm:p-6">
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-4 top-3.5 z-20 flex gap-1.5 sm:inset-x-6 sm:top-4"
-                >
-                  {SOCIAL_RUN_GALLERY_FRAMES.map((frame, index) => {
-                    const isCompleted = index < activeIndex;
-                    const isCurrent = index === activeIndex;
-                    return (
-                      <div
-                        key={frame.id}
-                        className="relative h-[3px] flex-1 overflow-hidden rounded-full bg-white/25 backdrop-blur-xs"
-                      >
-                        {isCompleted ? (
-                          <span className="absolute inset-0 rounded-full bg-white/85" />
-                        ) : null}
-                        {isCurrent ? (
-                          <span
-                            key={`stage-bar-${activeIndex}`}
-                            style={{
-                              animationDuration: `${AUTOPLAY_DURATION_MS}ms`,
-                              animationPlayState: isAutoplayActive
-                                ? "running"
-                                : "paused",
-                            }}
-                            className="animate-wave-slide-progress absolute inset-0 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.65)]"
-                          />
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
+                  className="absolute inset-y-0 left-0 w-1 bg-primary"
+                />
 
-                {/* Animated Slide Layer with clean swipe-to-advance */}
-                <AnimatePresence
-                  initial={false}
-                  custom={{ dir: direction, reduced: prefersReducedMotion }}
-                >
-                  <motion.figure
+                <AnimatePresence mode="wait">
+                  <motion.div
                     key={activeFrame.id}
-                    custom={{ dir: direction, reduced: prefersReducedMotion }}
-                    variants={stageSlideVariants}
-                    initial="enter"
-                    animate="center"
+                    custom={prefersReducedMotion}
+                    variants={detailContainerVariants}
+                    initial="hidden"
+                    animate="visible"
                     exit="exit"
-                    drag={prefersReducedMotion ? false : "x"}
-                    dragConstraints={{ left: 0, right: 0 }}
-                    dragElastic={0.18}
-                    dragDirectionLock
-                    dragTransition={{
-                      bounceStiffness: 420,
-                      bounceDamping: 34,
-                    }}
-                    onDragStart={() => setIsDragging(true)}
-                    onDragEnd={handleDragEnd}
-                    className="absolute inset-0 m-0 cursor-grab touch-pan-y select-none active:cursor-grabbing will-change-transform"
+                    className="space-y-3 pl-2"
                   >
-                    {activeFrame.imageSrc ? (
-                      <>
-                        <motion.div
-                          initial={
-                            prefersReducedMotion ? false : { scale: 1 }
-                          }
-                          animate={
-                            prefersReducedMotion
-                              ? { scale: 1 }
-                              : { scale: 1.055 }
-                          }
-                          transition={{
-                            duration: 8.5,
-                            ease: "easeOut",
-                          }}
-                          className="relative h-full w-full will-change-transform"
-                        >
-                          <Image
-                            src={activeFrame.imageSrc}
-                            alt={activeFrame.imageAlt}
-                            fill
-                            priority={activeIndex === 0}
-                            draggable={false}
-                            sizes="(max-width: 1024px) 100vw, 760px"
-                            className="object-cover object-center"
+                    {/* Row 1: Edition Badge + Location + Action Link */}
+                    <motion.div
+                      custom={prefersReducedMotion}
+                      variants={detailItemVariants}
+                      className="flex flex-wrap items-center justify-between gap-2.5"
+                    >
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span className="font-mono-tabular inline-flex items-center gap-1.5 rounded-md bg-primary px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white">
+                          <span
+                            aria-hidden="true"
+                            className="size-1.5 rounded-full bg-white"
                           />
-                        </motion.div>
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050C24]/92 via-[#061133]/35 to-[#050C24]/40"
-                        />
-                      </>
-                    ) : (
-                      <EditorialPosterCanvas
-                        frame={activeFrame}
-                        slideNumber={activeNumber}
-                        reducedMotion={prefersReducedMotion}
-                      />
-                    )}
-
-                    {/* Top Meta Strip */}
-                    <div className="pointer-events-none absolute inset-x-4 top-8 z-10 flex items-center justify-between gap-3 sm:inset-x-6 sm:top-9">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono-tabular rounded-md border border-white/30 bg-[var(--wave-tide)]/92 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white shadow-xs backdrop-blur-xs">
                           {activeFrame.edition}
                         </span>
-                        {!activeFrame.imageSrc ? (
-                          <span className="inline-flex items-center gap-1 rounded-md border border-white/20 bg-white/10 px-2 py-1 text-[10px] font-medium text-white/85 backdrop-blur-xs">
-                            <Camera className="size-3" aria-hidden="true" />
-                            {photoSlotLabel}
-                          </span>
-                        ) : null}
-                      </div>
 
-                      <WaveLogo variant="white" size="sm" />
-                    </div>
-
-                    {/* Bottom Editorial Caption with gentle stagger */}
-                    <motion.figcaption
-                      initial={
-                        prefersReducedMotion ? false : { opacity: 0, y: 14 }
-                      }
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={
-                        prefersReducedMotion
-                          ? { opacity: 0 }
-                          : { opacity: 0, y: -8, transition: { duration: 0.2 } }
-                      }
-                      transition={{
-                        duration: 0.48,
-                        delay: prefersReducedMotion ? 0 : 0.08,
-                        ease: WAVE_EASE,
-                      }}
-                      className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2 p-5 text-white sm:p-7"
-                    >
-                      <h3 className="font-display text-xl font-bold leading-tight tracking-tight text-white sm:text-2xl lg:text-[1.7rem]">
-                        {activeCaption}
-                      </h3>
-
-                      {activeSummary ? (
-                        <p className="line-clamp-2 max-w-xl text-xs leading-relaxed text-white/82 sm:text-sm">
-                          {activeSummary}
-                        </p>
-                      ) : null}
-
-                      <div className="mt-0.5 flex items-center justify-between gap-3 pt-1">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white/90">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                           <MapPin
-                            className="size-3.5 shrink-0 text-[#60A5FA]"
+                            className="size-3.5 shrink-0 text-primary"
                             aria-hidden="true"
                           />
-                          <span>{activeFrame.location}</span>
-                        </span>
-
-                        <span className="font-mono-tabular hidden text-xs font-semibold tracking-wider text-white/70 sm:inline">
-                          {activeNumber} / {String(totalFrames).padStart(2, "0")}
+                          <span>{activeLocation}</span>
                         </span>
                       </div>
-                    </motion.figcaption>
-                  </motion.figure>
+
+                      {activeFrame.albumUrl ? (
+                        <Button asChild size="sm" className="rounded-full px-4">
+                          <a
+                            href={activeFrame.albumUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <span>{activeAlbumLabel}</span>
+                            <ArrowUpRight className="size-4" />
+                          </a>
+                        </Button>
+                      ) : null}
+                    </motion.div>
+
+                    {/* Row 2: Event Title */}
+                    <motion.h3
+                      custom={prefersReducedMotion}
+                      variants={detailItemVariants}
+                      className="font-display text-xl font-bold leading-snug tracking-tight text-foreground sm:text-2xl"
+                    >
+                      {activeCaption}
+                    </motion.h3>
+
+                    {/* Row 3: Lead + Full Description */}
+                    {activeLead ? (
+                      <motion.p
+                        custom={prefersReducedMotion}
+                        variants={detailItemVariants}
+                        className="text-sm font-semibold text-primary"
+                      >
+                        {activeLead}
+                      </motion.p>
+                    ) : null}
+
+                    {activeSummary ? (
+                      <motion.p
+                        custom={prefersReducedMotion}
+                        variants={detailItemVariants}
+                        className="max-w-4xl text-sm leading-relaxed text-muted-foreground"
+                      >
+                        {activeSummary}
+                      </motion.p>
+                    ) : null}
+
+                    {/* Row 4: Optional Weekly Schedule (Page 5) */}
+                    {activeFrame.scheduleItems &&
+                    activeFrame.scheduleItems.length > 0 ? (
+                      <motion.div
+                        custom={prefersReducedMotion}
+                        variants={detailItemVariants}
+                        className="space-y-2 pt-1"
+                      >
+                        {activeScheduleTitle ? (
+                          <p className="font-mono-tabular inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+                            <Calendar
+                              className="size-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>{activeScheduleTitle}</span>
+                          </p>
+                        ) : null}
+                        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                          {activeFrame.scheduleItems.map((item) => (
+                            <li
+                              key={`${item.dayEn}-${item.activity}`}
+                              className="rounded-xl border border-primary/15 bg-[var(--wave-tide-soft)]/70 px-3 py-2"
+                            >
+                              <span className="font-mono-tabular block text-[10px] font-bold uppercase tracking-wider text-primary">
+                                {locale === "en" ? item.dayEn : item.dayVi}
+                              </span>
+                              <span className="mt-0.5 block text-xs font-bold text-foreground">
+                                {item.activity}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </motion.div>
+                    ) : null}
+                  </motion.div>
                 </AnimatePresence>
               </div>
-
-              {/* Desktop Interactive Chapter Playlist (Right 4 cols) */}
-              <div className="hidden flex-col justify-between rounded-2xl border border-border bg-background shadow-xs lg:col-span-4 lg:flex">
-                <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono-tabular text-xs font-bold tracking-wider text-foreground">
-                      {activeNumber} / {String(totalFrames).padStart(2, "0")}
-                    </span>
-                    <span className="text-border">·</span>
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                      <span
-                        className={cn(
-                          "size-1.5 rounded-full transition-colors",
-                          isAutoplayActive
-                            ? "bg-primary"
-                            : "bg-muted-foreground/40",
-                        )}
-                      />
-                      {statusText}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={pauseLabel}
-                      onClick={() => setIsManuallyPaused((prev) => !prev)}
-                      className="size-8 rounded-full text-muted-foreground hover:text-foreground"
-                    >
-                      {isManuallyPaused ? (
-                        <Play className="size-3.5" />
-                      ) : (
-                        <Pause className="size-3.5" />
-                      )}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      aria-label={prevLabel}
-                      onClick={handlePrev}
-                      className="size-8 rounded-full bg-background hover:border-primary hover:text-primary"
-                    >
-                      <ChevronLeft className="size-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      aria-label={nextLabel}
-                      onClick={handleNext}
-                      className="size-8 rounded-full bg-background hover:border-primary hover:text-primary"
-                    >
-                      <ChevronRight className="size-4" />
-                    </Button>
-                  </div>
-                </div>
-
-                <div
-                  role="tablist"
-                  aria-label="Danh sách các kỳ WAVE Social Run"
-                  className="flex flex-1 flex-col justify-center gap-1 p-2"
-                >
-                  {SOCIAL_RUN_GALLERY_FRAMES.map((frame, index) => {
-                    const isCurrent = index === activeIndex;
-                    const itemCaption =
-                      locale === "en" ? frame.captionEn : frame.captionVi;
-                    const itemNumber = String(index + 1).padStart(2, "0");
-                    const palette = POSTER_THEMES[frame.theme];
-
-                    return (
-                      <button
-                        key={frame.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={isCurrent}
-                        onClick={() => goToSlide(index)}
-                        className={cn(
-                          "group relative flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                          isCurrent
-                            ? "text-foreground"
-                            : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-                        )}
-                      >
-                        {isCurrent ? (
-                          <motion.span
-                            layoutId="wave-active-chapter-bg"
-                            transition={
-                              prefersReducedMotion
-                                ? { duration: 0 }
-                                : {
-                                    type: "spring",
-                                    stiffness: 380,
-                                    damping: 34,
-                                  }
-                            }
-                            className="pointer-events-none absolute inset-0 rounded-xl bg-primary/[0.07] ring-1 ring-primary/20"
-                          />
-                        ) : null}
-
-                        {isCurrent ? (
-                          <motion.span
-                            layoutId="wave-active-chapter-bar"
-                            transition={
-                              prefersReducedMotion
-                                ? { duration: 0 }
-                                : {
-                                    type: "spring",
-                                    stiffness: 380,
-                                    damping: 34,
-                                  }
-                            }
-                            className="pointer-events-none absolute inset-y-2 left-0 w-[3px] rounded-full bg-primary"
-                          />
-                        ) : null}
-
-                        {/* Mini thumbnail preview */}
-                        <span
-                          className={cn(
-                            "relative h-10 w-14 shrink-0 overflow-hidden rounded-lg border transition-transform duration-300",
-                            isCurrent
-                              ? "border-primary/40 shadow-xs"
-                              : "border-border/80 group-hover:scale-[1.03]",
-                            !frame.imageSrc ? palette.thumb : "bg-[var(--wave-ink)]",
-                          )}
-                        >
-                          {frame.imageSrc ? (
-                            <Image
-                              src={frame.imageSrc}
-                              alt=""
-                              fill
-                              sizes="56px"
-                              className="object-cover"
-                            />
-                          ) : (
-                            <span className="font-mono-tabular flex h-full w-full items-center justify-center text-xs font-bold text-white/85">
-                              {itemNumber}
-                            </span>
-                          )}
-                        </span>
-
-                        <span className="relative min-w-0 flex-1">
-                          <span className="flex items-center gap-1.5">
-                            <span
-                              className={cn(
-                                "font-mono-tabular text-[10px] font-bold uppercase tracking-[0.14em]",
-                                isCurrent
-                                  ? "text-primary"
-                                  : "text-muted-foreground/80",
-                              )}
-                            >
-                              {frame.edition}
-                            </span>
-                          </span>
-                          <span className="mt-0.5 block truncate text-xs font-bold leading-snug text-foreground">
-                            {itemCaption}
-                          </span>
-                          <span className="block truncate text-[11px] text-muted-foreground">
-                            {frame.location}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Mobile / Tablet Controls & Compact Selector (< lg) */}
-              <div className="flex flex-col gap-3 lg:hidden">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-1.5">
-                    {SOCIAL_RUN_GALLERY_FRAMES.map((frame, index) => {
-                      const isCurrent = index === activeIndex;
-                      return (
-                        <button
-                          key={frame.id}
-                          type="button"
-                          aria-label={`Slide ${index + 1} / ${totalFrames}`}
-                          aria-current={isCurrent ? "true" : undefined}
-                          onClick={() => goToSlide(index)}
-                          className={cn(
-                            "h-2 rounded-full transition-all duration-300",
-                            isCurrent
-                              ? "w-7 bg-primary"
-                              : "w-2 bg-border hover:bg-muted-foreground/50",
-                          )}
-                        />
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono-tabular mr-1 text-xs font-semibold text-muted-foreground">
-                      {activeNumber} / {String(totalFrames).padStart(2, "0")}
-                    </span>
-
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={pauseLabel}
-                      onClick={() => setIsManuallyPaused((prev) => !prev)}
-                      className="size-8 rounded-full text-muted-foreground hover:text-foreground"
-                    >
-                      {isManuallyPaused ? (
-                        <Play className="size-3.5" />
-                      ) : (
-                        <Pause className="size-3.5" />
-                      )}
-                    </Button>
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      aria-label={prevLabel}
-                      onClick={handlePrev}
-                      className="size-9 rounded-full bg-background hover:border-primary hover:text-primary"
-                    >
-                      <ChevronLeft className="size-4" />
-                    </Button>
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      aria-label={nextLabel}
-                      onClick={handleNext}
-                      className="size-9 rounded-full bg-background hover:border-primary hover:text-primary"
-                    >
-                      <ChevronRight className="size-4" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
             </div>
-          </LayoutGroup>
-        </Reveal>
+          </div>
+      </Reveal>
 
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <Reveal delay={0.1}>
           <div className="mt-10 flex flex-col items-start justify-between gap-5 rounded-lg border border-border bg-background p-6 sm:flex-row sm:items-center">
             <div className="space-y-1">

@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   ClipboardCheck,
+  Columns3,
   Download,
   Eye,
   Filter,
@@ -46,6 +47,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -62,6 +71,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  findDefaultPhoneFieldId,
+  getAllColumnKeys,
+  getColumnStorageKey,
+  getDefaultVisibleColumnKeys,
+  isSameColumnSelection,
+  sanitizeVisibleColumnKeys,
+  SYSTEM_REGISTRATION_COLUMNS,
+  toCustomColumnKey,
+} from "@/lib/admin-registration-columns";
 import { formatVietnamDateTime, formatVietnamTimeInput } from "@/lib/date";
 import { isChoiceFormField } from "@/lib/form-schema";
 import { cn } from "@/lib/utils";
@@ -160,7 +179,121 @@ export function AdminRegistrationsManager({
     useState<AdminRegistrationDetailDto | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
+  // Table column visibility state (persisted per event in localStorage)
+  const [visibleColumnKeys, setVisibleColumnKeys] = useState<string[]>(() =>
+    getDefaultVisibleColumnKeys(initialData.customFields),
+  );
+
   const isFirstMount = useRef(true);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(
+        getColumnStorageKey(initialData.event.id),
+      );
+      if (!raw) {
+        setVisibleColumnKeys(
+          getDefaultVisibleColumnKeys(initialData.customFields),
+        );
+        return;
+      }
+      const parsed: unknown = JSON.parse(raw);
+      setVisibleColumnKeys(
+        sanitizeVisibleColumnKeys(parsed, initialData.customFields),
+      );
+    } catch {
+      setVisibleColumnKeys(
+        getDefaultVisibleColumnKeys(initialData.customFields),
+      );
+    }
+  }, [initialData.event.id, initialData.customFields]);
+
+  const defaultColumnKeys = useMemo(
+    () => getDefaultVisibleColumnKeys(data.customFields),
+    [data.customFields],
+  );
+
+  const allColumnKeys = useMemo(
+    () => getAllColumnKeys(data.customFields),
+    [data.customFields],
+  );
+
+  const defaultPhoneFieldId = useMemo(
+    () => findDefaultPhoneFieldId(data.customFields),
+    [data.customFields],
+  );
+
+  const validVisibleColumnKeys = useMemo(
+    () => sanitizeVisibleColumnKeys(visibleColumnKeys, data.customFields),
+    [visibleColumnKeys, data.customFields],
+  );
+
+  const visibleColumnSet = useMemo(
+    () => new Set(validVisibleColumnKeys),
+    [validVisibleColumnKeys],
+  );
+
+  const visibleCustomFields = useMemo(
+    () =>
+      data.customFields.filter((field) =>
+        visibleColumnSet.has(toCustomColumnKey(field.id)),
+      ),
+    [data.customFields, visibleColumnSet],
+  );
+
+  const isDefaultColumns = useMemo(
+    () => isSameColumnSelection(validVisibleColumnKeys, defaultColumnKeys),
+    [validVisibleColumnKeys, defaultColumnKeys],
+  );
+
+  const isAllColumnsVisible =
+    validVisibleColumnKeys.length === allColumnKeys.length;
+
+  const persistColumnKeys = useCallback(
+    (nextKeys: string[] | null) => {
+      const storageKey = getColumnStorageKey(data.event.id);
+      try {
+        if (nextKeys === null) {
+          window.localStorage.removeItem(storageKey);
+        } else {
+          window.localStorage.setItem(storageKey, JSON.stringify(nextKeys));
+        }
+      } catch {
+        // Ignore storage quota or private browsing restrictions
+      }
+    },
+    [data.event.id],
+  );
+
+  function handleToggleColumn(columnKey: string, checked: boolean) {
+    const nextKeys = checked
+      ? Array.from(new Set([...validVisibleColumnKeys, columnKey]))
+      : validVisibleColumnKeys.filter((key) => key !== columnKey);
+
+    if (nextKeys.length === 0) {
+      toast.info("Cần giữ lại ít nhất 1 cột hiển thị.");
+      return;
+    }
+
+    setVisibleColumnKeys(nextKeys);
+    persistColumnKeys(
+      isSameColumnSelection(nextKeys, defaultColumnKeys) ? null : nextKeys,
+    );
+  }
+
+  function handleResetColumns() {
+    setVisibleColumnKeys(defaultColumnKeys);
+    persistColumnKeys(null);
+  }
+
+  function handleShowAllColumns() {
+    setVisibleColumnKeys(allColumnKeys);
+    persistColumnKeys(
+      isSameColumnSelection(allColumnKeys, defaultColumnKeys)
+        ? null
+        : allColumnKeys,
+    );
+  }
 
   const choiceFields = useMemo(
     () => data.customFields.filter((field) => isChoiceFormField(field)),
@@ -618,8 +751,8 @@ export function AdminRegistrationsManager({
       {/* Runner Table with Search, Dynamic Filters, Sorting & Pagination */}
       <DataTableShell
         toolbar={
-          <div className="space-y-3">
-            {/* Primary filter row: Search + Status + Sort + Reset */}
+          <div className="w-full space-y-3">
+            {/* Primary filter row: Search + Status + Sort + Columns + Reset */}
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-1 flex-wrap items-center gap-2.5">
                 <SearchInput
@@ -715,8 +848,145 @@ export function AdminRegistrationsManager({
                 ) : null}
               </div>
 
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span className="font-mono-tabular">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 lg:justify-end">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className={cn(
+                        "h-10 gap-2",
+                        !isDefaultColumns && "border-primary/50 text-primary",
+                      )}
+                    >
+                      <Columns3 className="size-4" aria-hidden="true" />
+                      <span>Cột hiển thị</span>
+                      <Badge
+                        variant="secondary"
+                        className="font-mono-tabular px-1.5 py-0 text-[10px]"
+                      >
+                        {validVisibleColumnKeys.length}/{allColumnKeys.length}
+                      </Badge>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-80">
+                    <div className="flex items-center justify-between gap-2 px-2 py-1.5">
+                      <DropdownMenuLabel className="p-0 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                        Cấu hình cột
+                      </DropdownMenuLabel>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={isDefaultColumns}
+                          onClick={handleResetColumns}
+                          className="h-6 px-2 text-[11px]"
+                        >
+                          Mặc định
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={isAllColumnsVisible}
+                          onClick={handleShowAllColumns}
+                          className="h-6 px-2 text-[11px]"
+                        >
+                          Tất cả
+                        </Button>
+                      </div>
+                    </div>
+
+                    <DropdownMenuSeparator />
+
+                    <DropdownMenuLabel className="text-[11px] font-semibold text-muted-foreground">
+                      Cột hệ thống
+                    </DropdownMenuLabel>
+                    {SYSTEM_REGISTRATION_COLUMNS.map((col) => {
+                      const checked = visibleColumnSet.has(col.key);
+                      const isLastVisible =
+                        checked && validVisibleColumnKeys.length === 1;
+                      return (
+                        <DropdownMenuCheckboxItem
+                          key={col.key}
+                          checked={checked}
+                          disabled={isLastVisible}
+                          onSelect={(event) => event.preventDefault()}
+                          onCheckedChange={(nextChecked) =>
+                            handleToggleColumn(col.key, nextChecked === true)
+                          }
+                        >
+                          <span className="truncate">{col.label}</span>
+                        </DropdownMenuCheckboxItem>
+                      );
+                    })}
+
+                    {data.customFields.length > 0 ? (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
+                          <span>Câu hỏi form đăng ký</span>
+                          <span className="font-mono-tabular font-normal">
+                            {visibleCustomFields.length}/
+                            {data.customFields.length}
+                          </span>
+                        </DropdownMenuLabel>
+                        <div className="max-h-60 overflow-y-auto">
+                          {data.customFields.map((field) => {
+                            const colKey = toCustomColumnKey(field.id);
+                            const checked = visibleColumnSet.has(colKey);
+                            const isLastVisible =
+                              checked && validVisibleColumnKeys.length === 1;
+                            const isDefaultPhone =
+                              field.id === defaultPhoneFieldId;
+                            return (
+                              <DropdownMenuCheckboxItem
+                                key={colKey}
+                                checked={checked}
+                                disabled={isLastVisible}
+                                onSelect={(event) => event.preventDefault()}
+                                onCheckedChange={(nextChecked) =>
+                                  handleToggleColumn(
+                                    colKey,
+                                    nextChecked === true,
+                                  )
+                                }
+                                className="items-start py-2"
+                              >
+                                <span className="flex min-w-0 flex-1 items-start justify-between gap-2">
+                                  <span
+                                    className="line-clamp-2 text-xs leading-snug"
+                                    title={field.label}
+                                  >
+                                    {field.label}
+                                  </span>
+                                  {isDefaultPhone ? (
+                                    <Badge
+                                      variant="secondary"
+                                      className="mt-0.5 shrink-0 px-1.5 py-0 text-[10px]"
+                                    >
+                                      Mặc định
+                                    </Badge>
+                                  ) : null}
+                                </span>
+                              </DropdownMenuCheckboxItem>
+                            );
+                          })}
+                        </div>
+                      </>
+                    ) : null}
+
+                    <DropdownMenuSeparator />
+                    <p className="px-2 py-1.5 text-[11px] leading-snug text-muted-foreground">
+                      Chỉ thay đổi bảng hiển thị; xuất Excel (.xlsx) vẫn đầy đủ
+                      tất cả cột.
+                    </p>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                <span className="font-mono-tabular whitespace-nowrap text-xs text-muted-foreground">
                   Khớp bộ lọc:{" "}
                   <strong className="text-foreground">{data.meta.total}</strong>{" "}
                   runner
@@ -868,13 +1138,21 @@ export function AdminRegistrationsManager({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-12 text-center">STT</TableHead>
-                <TableHead className="w-28 whitespace-nowrap">
-                  Check-in
-                </TableHead>
-                <TableHead className="min-w-44">Họ và tên</TableHead>
-                <TableHead className="min-w-48">Email</TableHead>
-                {data.customFields.map((field) => (
+                {visibleColumnSet.has("stt") ? (
+                  <TableHead className="w-12 text-center">STT</TableHead>
+                ) : null}
+                {visibleColumnSet.has("checkIn") ? (
+                  <TableHead className="w-28 whitespace-nowrap">
+                    Check-in
+                  </TableHead>
+                ) : null}
+                {visibleColumnSet.has("fullName") ? (
+                  <TableHead className="min-w-44">Họ và tên</TableHead>
+                ) : null}
+                {visibleColumnSet.has("email") ? (
+                  <TableHead className="min-w-48">Email</TableHead>
+                ) : null}
+                {visibleCustomFields.map((field) => (
                   <TableHead
                     key={field.id}
                     className="min-w-36 whitespace-nowrap"
@@ -882,13 +1160,21 @@ export function AdminRegistrationsManager({
                     {field.label}
                   </TableHead>
                 ))}
-                <TableHead className="whitespace-nowrap">Trạng thái</TableHead>
-                <TableHead className="whitespace-nowrap">
-                  Thời gian đăng ký
-                </TableHead>
-                <TableHead className="whitespace-nowrap text-right">
-                  Thao tác
-                </TableHead>
+                {visibleColumnSet.has("status") ? (
+                  <TableHead className="whitespace-nowrap">
+                    Trạng thái
+                  </TableHead>
+                ) : null}
+                {visibleColumnSet.has("createdAt") ? (
+                  <TableHead className="whitespace-nowrap">
+                    Thời gian đăng ký
+                  </TableHead>
+                ) : null}
+                {visibleColumnSet.has("actions") ? (
+                  <TableHead className="whitespace-nowrap text-right">
+                    Thao tác
+                  </TableHead>
+                ) : null}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -897,80 +1183,88 @@ export function AdminRegistrationsManager({
                   key={row.id}
                   className={row.status === "CANCELLED" ? "opacity-70" : undefined}
                 >
-                  <TableCell className="font-mono-tabular text-center text-xs font-semibold text-muted-foreground">
-                    {row.rowNumber}
-                  </TableCell>
-                  <TableCell>
-                    {row.status === "CONFIRMED" ? (
+                  {visibleColumnSet.has("stt") ? (
+                    <TableCell className="font-mono-tabular text-center text-xs font-semibold text-muted-foreground">
+                      {row.rowNumber}
+                    </TableCell>
+                  ) : null}
+                  {visibleColumnSet.has("checkIn") ? (
+                    <TableCell>
+                      {row.status === "CONFIRMED" ? (
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={row.checkedIn}
+                          aria-label={
+                            row.checkedIn
+                              ? `Bỏ check-in cho ${row.fullName}`
+                              : `Đánh dấu check-in cho ${row.fullName}`
+                          }
+                          title={
+                            row.checkedInAt
+                              ? `Check-in lúc ${formatVietnamDateTime(row.checkedInAt)}`
+                              : "Bấm để check-in"
+                          }
+                          disabled={Boolean(checkInPendingIds[row.id])}
+                          onClick={() =>
+                            void handleToggleCheckIn(row, !row.checkedIn)
+                          }
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+                            row.checkedIn
+                              ? "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                              : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground",
+                          )}
+                        >
+                          {checkInPendingIds[row.id] ? (
+                            <Loader2
+                              className="size-3 animate-spin"
+                              aria-hidden="true"
+                            />
+                          ) : row.checkedIn ? (
+                            <CheckCircle2
+                              className="size-3 text-emerald-600"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <span
+                              aria-hidden="true"
+                              className="size-3 rounded-xs border border-muted-foreground/50"
+                            />
+                          )}
+                          <span className="font-mono-tabular whitespace-nowrap">
+                            {row.checkedIn
+                              ? row.checkedInAt
+                                ? formatVietnamTimeInput(row.checkedInAt)
+                                : "Đã đến"
+                              : "Check-in"}
+                          </span>
+                        </button>
+                      ) : (
+                        <span className="text-xs text-muted-foreground/60">
+                          —
+                        </span>
+                      )}
+                    </TableCell>
+                  ) : null}
+                  {visibleColumnSet.has("fullName") ? (
+                    <TableCell className="font-semibold text-foreground">
                       <button
                         type="button"
-                        role="checkbox"
-                        aria-checked={row.checkedIn}
-                        aria-label={
-                          row.checkedIn
-                            ? `Bỏ check-in cho ${row.fullName}`
-                            : `Đánh dấu check-in cho ${row.fullName}`
-                        }
-                        title={
-                          row.checkedInAt
-                            ? `Check-in lúc ${formatVietnamDateTime(row.checkedInAt)}`
-                            : "Bấm để check-in"
-                        }
-                        disabled={Boolean(checkInPendingIds[row.id])}
-                        onClick={() =>
-                          void handleToggleCheckIn(row, !row.checkedIn)
-                        }
-                        className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-                          row.checkedIn
-                            ? "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                            : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground",
-                        )}
+                        onClick={() => void handleOpenDetail(row)}
+                        className="text-left hover:text-primary hover:underline"
                       >
-                        {checkInPendingIds[row.id] ? (
-                          <Loader2
-                            className="size-3 animate-spin"
-                            aria-hidden="true"
-                          />
-                        ) : row.checkedIn ? (
-                          <CheckCircle2
-                            className="size-3 text-emerald-600"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <span
-                            aria-hidden="true"
-                            className="size-3 rounded-xs border border-muted-foreground/50"
-                          />
-                        )}
-                        <span className="font-mono-tabular whitespace-nowrap">
-                          {row.checkedIn
-                            ? row.checkedInAt
-                              ? formatVietnamTimeInput(row.checkedInAt)
-                              : "Đã đến"
-                            : "Check-in"}
-                        </span>
+                        {row.fullName}
                       </button>
-                    ) : (
-                      <span className="text-xs text-muted-foreground/60">
-                        —
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell className="font-semibold text-foreground">
-                    <button
-                      type="button"
-                      onClick={() => void handleOpenDetail(row)}
-                      className="text-left hover:text-primary hover:underline"
-                    >
-                      {row.fullName}
-                    </button>
-                  </TableCell>
-                  <TableCell className="font-mono-tabular text-xs text-muted-foreground">
-                    {row.email}
-                  </TableCell>
+                    </TableCell>
+                  ) : null}
+                  {visibleColumnSet.has("email") ? (
+                    <TableCell className="font-mono-tabular text-xs text-muted-foreground">
+                      {row.email}
+                    </TableCell>
+                  ) : null}
 
-                  {data.customFields.map((field) => {
+                  {visibleCustomFields.map((field) => {
                     const display = row.formattedAnswers[field.id] ?? "";
                     return (
                       <TableCell
@@ -991,40 +1285,46 @@ export function AdminRegistrationsManager({
                     );
                   })}
 
-                  <TableCell>
-                    <RunnerStatusBadge status={row.status} />
-                  </TableCell>
-                  <TableCell className="font-mono-tabular whitespace-nowrap text-xs text-muted-foreground">
-                    {formatVietnamDateTime(row.createdAt)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="inline-flex items-center justify-end gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        title="Xem chi tiết đăng ký"
-                        aria-label={`Xem chi tiết ${row.fullName}`}
-                        onClick={() => void handleOpenDetail(row)}
-                      >
-                        <Eye className="size-3.5" />
-                      </Button>
-
-                      {row.status === "CONFIRMED" ? (
+                  {visibleColumnSet.has("status") ? (
+                    <TableCell>
+                      <RunnerStatusBadge status={row.status} />
+                    </TableCell>
+                  ) : null}
+                  {visibleColumnSet.has("createdAt") ? (
+                    <TableCell className="font-mono-tabular whitespace-nowrap text-xs text-muted-foreground">
+                      {formatVietnamDateTime(row.createdAt)}
+                    </TableCell>
+                  ) : null}
+                  {visibleColumnSet.has("actions") ? (
+                    <TableCell className="text-right">
+                      <div className="inline-flex items-center justify-end gap-1">
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon-xs"
-                          title="Hủy đăng ký"
-                          aria-label={`Hủy đăng ký của ${row.fullName}`}
-                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          onClick={() => setCancelTarget(row)}
+                          title="Xem chi tiết đăng ký"
+                          aria-label={`Xem chi tiết ${row.fullName}`}
+                          onClick={() => void handleOpenDetail(row)}
                         >
-                          <Ban className="size-3.5" />
+                          <Eye className="size-3.5" />
                         </Button>
-                      ) : null}
-                    </div>
-                  </TableCell>
+
+                        {row.status === "CONFIRMED" ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            title="Hủy đăng ký"
+                            aria-label={`Hủy đăng ký của ${row.fullName}`}
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => setCancelTarget(row)}
+                          >
+                            <Ban className="size-3.5" />
+                          </Button>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                  ) : null}
                 </TableRow>
               ))}
             </TableBody>

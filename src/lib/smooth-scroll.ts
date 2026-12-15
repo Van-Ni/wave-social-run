@@ -17,22 +17,22 @@ function dispatchArrival(sectionId: string) {
   );
 }
 
+export interface SmoothScrollOptions {
+  offset?: number;
+  hash?: string;
+  arrivalSectionId?: string;
+}
+
 /**
- * Smoothly scrolls to a section on the current page using Framer Motion's
+ * Smoothly scrolls to a DOM element on the current page using Framer Motion's
  * cubic-bezier curve (`WAVE_EASE`), accounting for the sticky navbar height
  * and cancelling immediately if the user manually interacts with scroll.
- *
- * Returns `true` if the target section exists on the current page and scroll
- * was handled; returns `false` so cross-page links fall back to navigation.
  */
-export function smoothScrollToSection(
-  sectionId: string,
-  options?: { offset?: number },
-): boolean {
-  if (typeof window === "undefined") return false;
-
-  const target = document.getElementById(sectionId);
-  if (!target) return false;
+export function smoothScrollToElement(
+  target: HTMLElement,
+  options?: SmoothScrollOptions,
+): void {
+  if (typeof window === "undefined") return;
 
   if (activeScrollAnimation) {
     activeScrollAnimation.stop();
@@ -52,8 +52,8 @@ export function smoothScrollToSection(
     ),
   );
 
-  if (window.location.hash !== `#${sectionId}`) {
-    window.history.replaceState(null, "", `#${sectionId}`);
+  if (options?.hash && window.location.hash !== options.hash) {
+    window.history.replaceState(null, "", options.hash);
   }
 
   const prefersReducedMotion = window.matchMedia(
@@ -65,11 +65,13 @@ export function smoothScrollToSection(
 
   if (prefersReducedMotion || distance < 4) {
     window.scrollTo({ top: targetY, behavior: "instant" });
-    dispatchArrival(sectionId);
-    return true;
+    if (options?.arrivalSectionId) {
+      dispatchArrival(options.arrivalSectionId);
+    }
+    return;
   }
 
-  const duration = Math.min(0.95, Math.max(0.58, distance / 1700));
+  const duration = Math.min(0.95, Math.max(0.45, distance / 1700));
 
   const cancelOnUserInteraction = () => {
     if (activeScrollAnimation) {
@@ -100,8 +102,34 @@ export function smoothScrollToSection(
     onComplete: () => {
       cleanupListeners();
       activeScrollAnimation = null;
-      dispatchArrival(sectionId);
+      if (options?.arrivalSectionId) {
+        dispatchArrival(options.arrivalSectionId);
+      }
     },
+  });
+}
+
+/**
+ * Smoothly scrolls to a section on the current page using Framer Motion's
+ * cubic-bezier curve (`WAVE_EASE`), accounting for the sticky navbar height
+ * and cancelling immediately if the user manually interacts with scroll.
+ *
+ * Returns `true` if the target section exists on the current page and scroll
+ * was handled; returns `false` so cross-page links fall back to navigation.
+ */
+export function smoothScrollToSection(
+  sectionId: string,
+  options?: { offset?: number },
+): boolean {
+  if (typeof window === "undefined") return false;
+
+  const target = document.getElementById(sectionId);
+  if (!target) return false;
+
+  smoothScrollToElement(target, {
+    offset: options?.offset,
+    hash: `#${sectionId}`,
+    arrivalSectionId: sectionId,
   });
 
   return true;

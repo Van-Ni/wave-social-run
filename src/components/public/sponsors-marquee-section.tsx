@@ -1,210 +1,134 @@
 "use client";
 
-import type { ReactNode } from "react";
+import Image from "next/image";
 import { useLandingLocale } from "@/components/public/landing-locale-provider";
 import { Reveal } from "@/components/public/motion-primitives";
-import { WaveLogo } from "@/components/shared/wave-logo";
 import { cn } from "@/lib/utils";
 
-interface SponsorItem {
+interface PartnerItem {
   id: string;
   name: string;
-  roleVi: string;
-  roleEn: string;
+  logoSrc: string;
+  width: number;
+  height: number;
+  imgClassName: string;
+  frameClassName?: string;
   accentClass: string;
-  renderMark: () => ReactNode;
 }
 
-function GarminBrandMark() {
-  return (
-    <span className="inline-flex items-center gap-2.5">
-      <svg
-        viewBox="0 0 28 24"
-        fill="none"
-        aria-hidden="true"
-        className="h-5 w-auto shrink-0"
-      >
-        <path
-          d="M14 1.5L26.5 22.5H1.5L14 1.5Z"
-          fill="#007CC3"
-        />
-      </svg>
-      <span className="font-display text-lg font-extrabold tracking-[0.18em] text-[#0A0D14]">
-        GARMIN
-      </span>
-    </span>
-  );
-}
-
-function CoolmateBrandMark() {
-  return (
-    <span className="inline-flex items-center gap-2">
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-        className="size-5 shrink-0 text-[#0A0D14]"
-      >
-        <path
-          d="M12 3V21M3 12H21"
-          stroke="currentColor"
-          strokeWidth="3.2"
-          strokeLinecap="square"
-        />
-      </svg>
-      <span className="inline-flex items-center gap-1 font-display text-base font-extrabold tracking-[0.08em] text-[#0A0D14]">
-        <span>COOL</span>
-        <span className="rounded-[3px] bg-[#0A0D14] px-1.5 py-0.5 text-[11px] font-bold tracking-[0.12em] text-white">
-          MATE
-        </span>
-      </span>
-    </span>
-  );
-}
-
-function WaveBrandMark() {
-  return (
-    <span className="inline-flex items-center gap-2.5">
-      <WaveLogo variant="tide" size="sm" />
-      <span className="font-mono-tabular border-l border-border pl-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
-        Danang
-      </span>
-    </span>
-  );
-}
-
-function OnusBrandMark() {
-  return (
-    <span className="inline-flex items-center gap-2">
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-[#0A0D14] font-display text-xs font-extrabold text-white">
-        O
-      </span>
-      <span className="flex flex-col leading-none">
-        <span className="font-display text-base font-extrabold tracking-[0.14em] text-[#0A0D14]">
-          ONUS
-        </span>
-        <span className="font-mono-tabular mt-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          Private Fitness
-        </span>
-      </span>
-    </span>
-  );
-}
-
-function DanangRunnersBrandMark() {
-  return (
-    <span className="inline-flex items-center gap-2">
-      <svg
-        viewBox="0 0 26 24"
-        fill="none"
-        aria-hidden="true"
-        className="h-5 w-auto shrink-0 text-[#F97316]"
-      >
-        <path
-          d="M2 16.5C6.5 16.5 8.5 7 14 7C18 7 19.5 12 24 12"
-          stroke="currentColor"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-        />
-        <path
-          d="M4 20.5C8.5 20.5 10.5 13 16 13C19.2 13 20.8 16 24 16"
-          stroke="currentColor"
-          strokeOpacity="0.45"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-        />
-      </svg>
-      <span className="flex flex-col leading-none">
-        <span className="font-display text-sm font-extrabold uppercase italic tracking-[0.06em] text-[#0A0D14]">
-          Danang
-        </span>
-        <span className="font-mono-tabular text-[9px] font-bold uppercase tracking-[0.2em] text-[#EA580C]">
-          Runners
-        </span>
-      </span>
-    </span>
-  );
-}
-
-const WAVE_SPONSORS: SponsorItem[] = [
+const WAVE_PARTNERS: PartnerItem[] = [
   {
-    id: "garmin",
-    name: "Garmin",
-    roleVi: "Thiết bị thể thao",
-    roleEn: "Sports Tech",
-    accentClass: "hover:border-[#007CC3]/45 hover:shadow-[#007CC3]/10",
-    renderMark: GarminBrandMark,
+    id: "onus",
+    name: "ONUS Private Fitness",
+    logoSrc: "/images/partners/onus.png",
+    width: 480,
+    height: 220,
+    imgClassName: "h-8 w-auto sm:h-9",
+    frameClassName:
+      "inline-flex items-center justify-center rounded-lg bg-[#0A0D14] px-3 py-1.5",
+    accentClass: "hover:border-[#EA580C]/45 hover:shadow-[#EA580C]/10",
   },
   {
     id: "coolmate",
     name: "Coolmate",
-    roleVi: "Trang phục chạy bộ",
-    roleEn: "Running Apparel",
+    logoSrc: "/images/partners/coolmate.svg",
+    width: 908,
+    height: 544,
+    imgClassName: "h-12 w-auto sm:h-[52px]",
     accentClass: "hover:border-foreground/35 hover:shadow-foreground/8",
-    renderMark: CoolmateBrandMark,
-  },
-  {
-    id: "wave",
-    name: "WAVE Hybrid Training Danang",
-    roleVi: "Đơn vị tổ chức",
-    roleEn: "Host Community",
-    accentClass: "hover:border-primary/45 hover:shadow-[#0036FF]/10",
-    renderMark: WaveBrandMark,
-  },
-  {
-    id: "onus",
-    name: "ONUS Private Fitness",
-    roleVi: "Địa điểm & Phục hồi",
-    roleEn: "Venue Partner",
-    accentClass: "hover:border-foreground/35 hover:shadow-foreground/8",
-    renderMark: OnusBrandMark,
   },
   {
     id: "danang-runners",
-    name: "Danang Runners",
-    roleVi: "Cộng đồng đồng hành",
-    roleEn: "Community Partner",
-    accentClass: "hover:border-[#F97316]/45 hover:shadow-[#F97316]/10",
-    renderMark: DanangRunnersBrandMark,
+    name: "Đà Nẵng Runners",
+    logoSrc: "/images/partners/danang-runners.png",
+    width: 480,
+    height: 352,
+    imgClassName: "h-12 w-auto sm:h-[54px]",
+    accentClass: "hover:border-foreground/35 hover:shadow-foreground/8",
+  },
+  {
+    id: "137-degrees",
+    name: "137 Degrees",
+    logoSrc: "/images/partners/137-degrees.png",
+    width: 320,
+    height: 320,
+    imgClassName: "h-13 w-13 rounded-md sm:h-14 sm:w-14",
+    accentClass: "hover:border-[#CA8A04]/45 hover:shadow-[#CA8A04]/10",
+  },
+  {
+    id: "p-coffee",
+    name: "P-Coffee & Bakehouse",
+    logoSrc: "/images/partners/p-coffee.png",
+    width: 520,
+    height: 162,
+    imgClassName: "h-9 w-auto sm:h-10",
+    accentClass: "hover:border-[#B25C2E]/45 hover:shadow-[#B25C2E]/10",
+  },
+  {
+    id: "perfect-earth",
+    name: "Perfect Earth",
+    logoSrc: "/images/partners/perfect-earth.svg",
+    width: 801,
+    height: 447,
+    imgClassName: "h-12 w-auto sm:h-[52px]",
+    accentClass: "hover:border-[#0F8041]/45 hover:shadow-[#0F8041]/10",
+  },
+  {
+    id: "4care-balance",
+    name: "4 Care Balance Organic",
+    logoSrc: "/images/partners/4care-balance.png",
+    width: 415,
+    height: 296,
+    imgClassName: "h-12 w-auto sm:h-[52px]",
+    accentClass: "hover:border-[#3D8B40]/45 hover:shadow-[#3D8B40]/10",
   },
 ];
 
 // Repeat twice inside each half-track so ultra-wide screens never show a gap before loop reset.
-const TRACK_ITEMS: Array<SponsorItem & { trackKey: string }> = [
-  ...WAVE_SPONSORS.map((item) => ({ ...item, trackKey: `a-${item.id}` })),
-  ...WAVE_SPONSORS.map((item) => ({ ...item, trackKey: `b-${item.id}` })),
+const TRACK_ITEMS: Array<PartnerItem & { trackKey: string }> = [
+  ...WAVE_PARTNERS.map((item) => ({ ...item, trackKey: `a-${item.id}` })),
+  ...WAVE_PARTNERS.map((item) => ({ ...item, trackKey: `b-${item.id}` })),
 ];
 
-function SponsorCard({
-  sponsor,
-  isEn,
+function PartnerCard({
+  partner,
   decorative = false,
 }: {
-  sponsor: SponsorItem;
-  isEn: boolean;
+  partner: PartnerItem;
   decorative?: boolean;
 }) {
   return (
     <div
       aria-hidden={decorative || undefined}
+      title={partner.name}
       className={cn(
-        "group/card flex h-[72px] min-w-[228px] shrink-0 items-center justify-between gap-4 rounded-xl border border-border/80 bg-[var(--wave-surface)]/75 px-5 py-3 transition-all duration-300 hover:-translate-y-0.5 hover:bg-background hover:shadow-md sm:min-w-[248px] sm:px-6",
-        sponsor.accentClass,
+        "group/card flex h-[80px] w-[188px] shrink-0 items-center justify-center rounded-xl border border-border/80 bg-background px-5 py-3 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md sm:h-[86px] sm:w-[212px] sm:px-6",
+        partner.accentClass,
       )}
     >
-      <div className="flex items-center opacity-90 transition-opacity duration-300 group-hover/card:opacity-100">
-        {sponsor.renderMark()}
-      </div>
-      <span className="font-mono-tabular shrink-0 rounded-md border border-border/70 bg-background/80 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground transition-colors duration-300 group-hover/card:border-border group-hover/card:text-foreground">
-        {isEn ? sponsor.roleEn : sponsor.roleVi}
+      <span
+        className={cn(
+          "flex items-center justify-center opacity-95 transition-all duration-300 group-hover/card:scale-[1.03] group-hover/card:opacity-100",
+          partner.frameClassName,
+        )}
+      >
+        <Image
+          src={partner.logoSrc}
+          alt={decorative ? "" : partner.name}
+          width={partner.width}
+          height={partner.height}
+          unoptimized
+          loading="eager"
+          draggable={false}
+          className={cn("select-none object-contain", partner.imgClassName)}
+        />
       </span>
     </div>
   );
 }
 
 export function SponsorsMarqueeSection() {
-  const { locale, copy } = useLandingLocale();
-  const isEn = locale === "en";
+  const { copy } = useLandingLocale();
 
   return (
     <section
@@ -244,11 +168,10 @@ export function SponsorsMarqueeSection() {
           {/* Primary accessible track */}
           <div className="flex shrink-0 items-center gap-4 pr-4 sm:gap-5 sm:pr-5">
             {TRACK_ITEMS.map((item, index) => (
-              <SponsorCard
+              <PartnerCard
                 key={`primary-${item.trackKey}`}
-                sponsor={item}
-                isEn={isEn}
-                decorative={index >= WAVE_SPONSORS.length}
+                partner={item}
+                decorative={index >= WAVE_PARTNERS.length}
               />
             ))}
           </div>
@@ -259,10 +182,10 @@ export function SponsorsMarqueeSection() {
             className="flex shrink-0 items-center gap-4 pr-4 sm:gap-5 sm:pr-5"
           >
             {TRACK_ITEMS.map((item) => (
-              <SponsorCard
+              <PartnerCard
                 key={`clone-${item.trackKey}`}
-                sponsor={item}
-                isEn={isEn}
+                partner={item}
+                decorative
               />
             ))}
           </div>
