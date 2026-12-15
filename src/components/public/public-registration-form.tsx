@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
   Calendar,
+  CalendarPlus,
   CheckCircle2,
   ExternalLink,
   Lock,
@@ -18,7 +19,10 @@ import { RegistrationSoldOutNotice } from "@/components/public/registration-sold
 import { EventBannerImage } from "@/components/shared/event-banner-image";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatVietnamDateTime } from "@/lib/date";
+import {
+  buildGoogleCalendarEventUrl,
+  formatVietnamDateTime,
+} from "@/lib/date";
 import {
   isValidLocationMapUrl,
   type RegistrationAvailability,
@@ -363,30 +367,45 @@ export function PublicRegistrationForm({
                   <Calendar className="size-3.5 shrink-0 text-primary" />
                   {formatVietnamDateTime(receipt.eventDate)}
                 </p>
-                <div className="flex items-start gap-1.5 text-muted-foreground">
+                <p className="flex items-start gap-1.5 text-muted-foreground">
                   <MapPin className="mt-0.5 size-3.5 shrink-0 text-primary" />
-                  <div className="space-y-1">
-                    <p>{receipt.location}</p>
-                    {receipt.locationMapUrl &&
-                    isValidLocationMapUrl(receipt.locationMapUrl) ? (
-                      <a
-                        href={receipt.locationMapUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-semibold text-primary underline-offset-4 hover:underline"
-                      >
-                        <span>
-                          {isEn
-                            ? "Open directions on Google Maps"
-                            : "Mở chỉ đường trên Google Maps"}
-                        </span>
-                        <ExternalLink
-                          className="size-3 shrink-0"
-                          aria-hidden="true"
-                        />
-                      </a>
-                    ) : null}
-                  </div>
+                  <span>{receipt.location}</span>
+                </p>
+                <div className="pt-1">
+                  <a
+                    href={buildGoogleCalendarEventUrl({
+                      title: receipt.eventTitle || event.title,
+                      startDate: receipt.eventDate,
+                      location: receipt.location,
+                      details: [
+                        event.description?.trim().slice(0, 600),
+                        receipt.locationMapUrl &&
+                        isValidLocationMapUrl(receipt.locationMapUrl)
+                          ? `Google Maps: ${receipt.locationMapUrl}`
+                          : null,
+                        `WAVE Danang (${WAVE_BRAND.social.instagram.href})`,
+                      ]
+                        .filter(Boolean)
+                        .join("\n\n"),
+                    })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 font-semibold text-primary underline-offset-4 hover:underline"
+                  >
+                    <CalendarPlus
+                      className="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {isEn
+                        ? "Add to Google Calendar"
+                        : "Thêm vào Google Calendar"}
+                    </span>
+                    <ExternalLink
+                      className="size-3 shrink-0"
+                      aria-hidden="true"
+                    />
+                  </a>
                 </div>
               </div>
 

@@ -147,3 +147,50 @@ export function formatVietnamDateTimeInput(
   const p = getVietnamParts(toDate(value));
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
+
+function formatGoogleCalendarUtcStamp(date: Date): string {
+  const iso = date.toISOString();
+  return `${iso.slice(0, 4)}${iso.slice(5, 7)}${iso.slice(8, 10)}T${iso.slice(11, 13)}${iso.slice(14, 16)}${iso.slice(17, 19)}Z`;
+}
+
+export interface GoogleCalendarEventInput {
+  title: string;
+  startDate: Date | string;
+  durationMinutes?: number;
+  location?: string | null;
+  details?: string | null;
+}
+
+/**
+ * Builds a pre-filled Google Calendar event creation URL (Solution 2 — 1-tap save,
+ * no runner OAuth or email service required) displayed in Asia/Ho_Chi_Minh timezone.
+ */
+export function buildGoogleCalendarEventUrl({
+  title,
+  startDate,
+  durationMinutes = 120,
+  location,
+  details,
+}: GoogleCalendarEventInput): string {
+  const start = toDate(startDate);
+  const end = new Date(start.getTime() + durationMinutes * 60 * 1000);
+
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: title.trim(),
+    dates: `${formatGoogleCalendarUtcStamp(start)}/${formatGoogleCalendarUtcStamp(end)}`,
+    ctz: DISPLAY_TIMEZONE,
+  });
+
+  const cleanLocation = location?.trim();
+  if (cleanLocation) {
+    params.set("location", cleanLocation);
+  }
+
+  const cleanDetails = details?.trim();
+  if (cleanDetails) {
+    params.set("details", cleanDetails);
+  }
+
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
