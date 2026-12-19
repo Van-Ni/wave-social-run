@@ -581,63 +581,88 @@ function resolveEventFormSchema(rawSchema: Prisma.JsonValue): FormSchema {
   };
 }
 
+function buildSingleAnswerWhereClause(
+  field: FormField,
+  filterValue: string,
+): Prisma.RegistrationWhereInput | null {
+  if (field.type === "radio" || field.type === "select") {
+    return {
+      answers: {
+        path: [field.id],
+        equals: filterValue,
+      },
+    };
+  }
+
+  if (field.type === "checkbox") {
+    return {
+      answers: {
+        path: [field.id],
+        array_contains: [filterValue],
+      },
+    };
+  }
+
+  if (field.type === "number") {
+    const numericVal = Number(filterValue);
+    if (Number.isFinite(numericVal)) {
+      return {
+        answers: {
+          path: [field.id],
+          equals: numericVal,
+        },
+      };
+    }
+    return null;
+  }
+
+  if (field.type === "date") {
+    return {
+      answers: {
+        path: [field.id],
+        equals: filterValue,
+      },
+    };
+  }
+
+  return {
+    answers: {
+      path: [field.id],
+      string_contains: filterValue,
+      mode: "insensitive",
+    },
+  };
+}
+
 function buildDynamicAnswerWhereClauses(
   customFields: FormField[],
-  answerFilters: Record<string, string>,
+  answerFilters: Record<string, string | string[]>,
 ): Prisma.RegistrationWhereInput[] {
   const fieldMap = new Map(customFields.map((field) => [field.id, field]));
   const clauses: Prisma.RegistrationWhereInput[] = [];
 
   for (const [fieldId, rawValue] of Object.entries(answerFilters)) {
-    const filterValue = rawValue.trim();
-    if (!filterValue || filterValue === "ALL") {
-      continue;
-    }
-
     const field = fieldMap.get(fieldId);
     if (!field) {
       continue;
     }
 
-    if (field.type === "radio" || field.type === "select") {
-      clauses.push({
-        answers: {
-          path: [field.id],
-          equals: filterValue,
-        },
-      });
-    } else if (field.type === "checkbox") {
-      clauses.push({
-        answers: {
-          path: [field.id],
-          array_contains: [filterValue],
-        },
-      });
-    } else if (field.type === "number") {
-      const numericVal = Number(filterValue);
-      if (Number.isFinite(numericVal)) {
-        clauses.push({
-          answers: {
-            path: [field.id],
-            equals: numericVal,
-          },
-        });
-      }
-    } else if (field.type === "date") {
-      clauses.push({
-        answers: {
-          path: [field.id],
-          equals: filterValue,
-        },
-      });
-    } else {
-      clauses.push({
-        answers: {
-          path: [field.id],
-          string_contains: filterValue,
-          mode: "insensitive",
-        },
-      });
+    const values = (Array.isArray(rawValue) ? rawValue : [rawValue])
+      .map((val) => val.trim())
+      .filter((val) => val.length > 0 && val !== "ALL");
+
+    if (values.length === 0) {
+      continue;
+    }
+
+    const fieldClauses = values
+      .map((val) => buildSingleAnswerWhereClause(field, val))
+      .filter((clause): clause is Prisma.RegistrationWhereInput => clause !== null);
+
+    if (fieldClauses.length === 1) {
+      clauses.push(fieldClauses[0]!);
+    } else if (fieldClauses.length > 1) {
+      clauses.push({ OR: fieldClauses });
     }
   }
 

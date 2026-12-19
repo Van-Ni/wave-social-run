@@ -29,6 +29,11 @@ export const ADMIN_REGISTRATION_SORT_FIELDS = [
 export type AdminRegistrationSortBy =
   (typeof ADMIN_REGISTRATION_SORT_FIELDS)[number];
 
+const answerFilterValueSchema = z.union([
+  z.string().trim().max(200),
+  z.array(z.string().trim().min(1).max(200)).min(1).max(30),
+]);
+
 export const listAdminRegistrationsQuerySchema = z.object({
   search: z.string().trim().max(120).optional().default(""),
   status: z.enum(ADMIN_REGISTRATION_STATUS_FILTERS).optional().default("ALL"),
@@ -37,7 +42,7 @@ export const listAdminRegistrationsQuerySchema = z.object({
     .optional()
     .default("ALL"),
   answerFilters: z
-    .record(z.string().trim().min(1).max(120), z.string().trim().max(200))
+    .record(z.string().trim().min(1).max(120), answerFilterValueSchema)
     .optional()
     .default({}),
   sortBy: z
@@ -71,14 +76,24 @@ const ANSWER_PARAM_REGEX = /^answer\[([^\]]+)\]$/;
 export function parseAdminRegistrationsSearchParams(
   searchParams: URLSearchParams,
 ): Record<string, unknown> {
-  const answerFilters: Record<string, string> = {};
+  const answerFilters: Record<string, string | string[]> = {};
 
   for (const [key, value] of searchParams.entries()) {
     const match = ANSWER_PARAM_REGEX.exec(key);
     if (match && match[1]) {
+      const fieldId = match[1];
       const trimmedVal = value.trim();
       if (trimmedVal.length > 0 && trimmedVal !== "ALL") {
-        answerFilters[match[1]] = trimmedVal;
+        const existing = answerFilters[fieldId];
+        if (existing === undefined) {
+          answerFilters[fieldId] = trimmedVal;
+        } else if (Array.isArray(existing)) {
+          if (!existing.includes(trimmedVal)) {
+            existing.push(trimmedVal);
+          }
+        } else if (existing !== trimmedVal) {
+          answerFilters[fieldId] = [existing, trimmedVal];
+        }
       }
     }
   }
